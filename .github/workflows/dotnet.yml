@@ -34,7 +34,6 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 11.0.1xx
-          cache: true
       # Generate Navigation json file
       - name: Generate Navigation
         shell: pwsh
