@@ -24,6 +24,9 @@ permissions:
 jobs:
   build-test-deploy-blazor:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       # Checkout the code
       - name: Checkout
@@ -97,10 +100,17 @@ jobs:
         with:
           html_path: dist/Capybara/wwwroot/index.html
           base_href: /        
-      # Commit Blazor Web App to GitHub Pages
-      - name: Commit wwwroot to GitHub Pages
+      # The Pages site is in "workflow" build mode (build_type=workflow), so the live
+      # site is served from an uploaded artifact — NOT from the gh-pages branch.
+      # Pushing the branch alone no longer updates the site; it must be deployed with
+      # actions/deploy-pages, which is what the site's configuration expects.
+      - name: Upload Pages artifact
         if: ${{ github.actor != 'dependabot[bot]' && github.event_name != 'pull_request' }}
-        uses: JamesIves/github-pages-deploy-action@v4
+        uses: actions/upload-pages-artifact@v3
         with:
-          BRANCH: gh-pages
-          FOLDER: dist/Capybara/wwwroot
+          path: dist/Capybara/wwwroot
+
+      - name: Deploy to GitHub Pages
+        if: ${{ github.actor != 'dependabot[bot]' && github.event_name != 'pull_request' }}
+        id: deployment
+        uses: actions/deploy-pages@v4
