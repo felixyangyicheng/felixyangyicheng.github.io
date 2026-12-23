@@ -1,4 +1,4 @@
-﻿@page "/domino/create"
+@page "/domino/create"
 <PageTitle>Domino - Create Room</PageTitle>
 
 @inject NavigationManager NavigationManager
@@ -74,7 +74,6 @@
         _qrCodeScannerJsInterop = new QRCodeScannerJsInterop(JSRuntime);
         await _qrCodeScannerJsInterop.Init(_onQrCodeScanAction);
         Scanning = true;
-        StateHasChanged();
     }
 
     protected async Task StopQRScan()
@@ -88,9 +87,10 @@
     {
 
         QRCodeString = code;
-        if (QRCodeString.Contains(Configuration["dominogame.srv"] ?? throw new NullReferenceException("")))
+        var dominoSrv = Configuration.GetRequiredValue("dominogame.srv");
+        if (QRCodeString.Contains(dominoSrv))
         {
-            QRCodeString = QRCodeString.Replace(Configuration["dominogame.srv"] ?? throw new NullReferenceException(""), "");
+            QRCodeString = QRCodeString.Replace(dominoSrv, "");
         }
         StateHasChanged();
         NavigationManager.NavigateTo(QRCodeString);

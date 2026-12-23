@@ -1,4 +1,4 @@
-﻿@page "/file-transfer"
+@page "/file-transfer"
 <PageTitle>File Transfer</PageTitle>
 @using System.Diagnostics.CodeAnalysis
 @using ReactorBlazorQRCodeScanner
@@ -69,7 +69,6 @@
         _qrCodeScannerJsInterop = new QRCodeScannerJsInterop(JSRuntime);
         await _qrCodeScannerJsInterop.Init(_onQrCodeScanAction);
         Scanning = true;
-        StateHasChanged();
     }
 
     protected async Task StopQRScan()
@@ -84,9 +83,10 @@
 
 
         QRCodeString = code;
-        if (QRCodeString.Contains(Configuration["fileshare.srv"] ?? throw new NullReferenceException("")))
+        var fileShareSrv = Configuration.GetRequiredValue("fileshare.srv");
+        if (QRCodeString.Contains(fileShareSrv))
         {
-            QRCodeString = QRCodeString.Replace(Configuration["fileshare.srv"] ?? throw new NullReferenceException(""), "");
+            QRCodeString = QRCodeString.Replace(fileShareSrv, "");
         }
         StateHasChanged();
         NavigationManager.NavigateTo(QRCodeString);

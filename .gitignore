@@ -1,26 +1,16 @@
-
-bin/Debug
-bin/Release/net8.0/browser-
-bin/Release/net8.0/wwwroot
-bin/Release/net8.0/*.dll
-bin/Release/net8.0/*.js
-bin/Release/net8.0/*.wasm
-bin/Release/net8.0/*.map
-bin/Release/net8.0/*.json
+# Build output
+bin/
 obj/
+dist/
 /packages/
-riderModule.iml
-/_ReSharper.Caches/
-.idea/
-Capybara/bin/Debug
-Capybara/bin/Release/net8.0/browser-wasm
-Capybara/bin/Release/net8.0/wwwroot
-Capybara/bin/Release/net8.0/*.dll
-Capybara/bin/Release/net8.0/*.js
-Capybara/bin/Release/net8.0/*.wasm
-Capybara/bin/Release/net8.0/*.map
-Capybara/bin/Release/net8.0/*.json
-Capybara/obj/
-Capybara.Test/bin/
-Capybara.Test/obj/
+
+# IDE / editor
 .vs/
+.idea/
+_ReSharper.Caches/
+riderModule.iml
+
+# User-specific and local tooling
+*.user
+.reasonix/
+.codegraph/

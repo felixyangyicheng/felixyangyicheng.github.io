@@ -1,4 +1,4 @@
-﻿namespace Capybara.Pages.FileTransfer
+namespace Capybara.Pages.FileTransfer
 {
     public partial class FileTransferSender
     {
@@ -7,6 +7,8 @@
         private bool _isLoading = false;
         private string _loadingMessage = "";
         private string _qrValue = "";
+        private BarCodes? _qrCodeGenerator;
+        private bool _qrGenerated = false;
 
         private bool _isReceiverJoined = false;
         private ConnectionTypeEnum _connectionType = ConnectionTypeEnum.None;
@@ -85,6 +87,27 @@
             System.Console.WriteLine("En attente de l'arrivée du destinataire....");
             await Task.Factory.StartNew(StartSendFileQueueAsync2, TaskCreationOptions.LongRunning);
         }
+
+        protected override async Task OnAfterRenderAsync(bool firstRender)
+        {
+            // ZXingBlazor's BarCodes only renders once QRCodeGen is called, unlike the
+            // MudBarcode component it replaced (which rendered from its Value parameter).
+            if (_qrGenerated || _qrCodeGenerator is null || string.IsNullOrEmpty(_qrValue))
+            {
+                return;
+            }
+
+            _qrGenerated = true;
+            try
+            {
+                await _qrCodeGenerator.QRCodeGen(_qrValue);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+            {
+                System.Console.WriteLine($"[FileTransferSender] QRCodeGen failed: {ex.Message}");
+            }
+        }
+
         protected async Task OnChange(InputFileChangeEventArgs e)
         {
 

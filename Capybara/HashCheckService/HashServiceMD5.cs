@@ -1,6 +1,7 @@
-﻿using Microsoft.JSInterop;
+using Microsoft.JSInterop;
 
 namespace Capybara.HashCheckService;
+
 public class HashServiceMD5 : IHashService
 {
     private readonly IJSRuntime _jSRuntime;
@@ -8,31 +9,32 @@ public class HashServiceMD5 : IHashService
     {
         _jSRuntime = jSRuntime;
     }
+
     public async Task<string> ComputeHashAsync(string text, bool isToUpper)
     {
-        var value = await _jSRuntime.InvokeAsync<string>("GetTextMD5", text);
-        return value.ToUpperOrLower(isToUpper);
+        try
+        {
+            var value = await _jSRuntime.InvokeAsync<string>("GetTextMD5", text);
+            return value.ToUpperOrLower(isToUpper);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            Console.Error.WriteLine($"[HashServiceMD5] GetTextMD5 failed: {ex.Message}");
+            return string.Empty;
+        }
     }
 
     public async Task<string> ComputeHashAsync(byte[] buffer, bool isToUpper)
     {
-        var value = await _jSRuntime.InvokeAsync<string>("GetFileMD5", buffer);
-        return value.ToUpperOrLower(isToUpper);
-    }
-}
-
-//TODO 移入公共类库
-public static class Temp
-{
-    public static string ToUpperOrLower(this string value, bool isToUpper)
-    {
-        if (isToUpper)
+        try
         {
-            return value.ToUpper();
+            var value = await _jSRuntime.InvokeAsync<string>("GetFileMD5", buffer);
+            return value.ToUpperOrLower(isToUpper);
         }
-        else
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
         {
-            return value.ToLower();
+            Console.Error.WriteLine($"[HashServiceMD5] GetFileMD5 failed: {ex.Message}");
+            return string.Empty;
         }
     }
 }

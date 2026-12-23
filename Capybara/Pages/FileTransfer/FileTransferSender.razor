@@ -1,13 +1,11 @@
-﻿@page "/file-transfer/sender"
+@page "/file-transfer/sender"
 @using Microsoft.Extensions.Configuration
 @using Microsoft.AspNetCore.SignalR.Client
 @using MudBlazor
 @using Capybara.Models.Enums
 @using Capybara.HashCheckService
 @using Capybara.Models
-@using Capybara.Shared.Dialogs
-@using System.Text.Json
-@using MudExtensions
+@using ZXingBlazor.Components
 
 
 @inject IJSRuntime JSRuntime
@@ -64,12 +62,10 @@
                     {
                 <MudItem xs="12" sm="12" md="12">
 
-                            <MudAlert Style="text-align: center;" Severity="Severity.Warning" Variant="Variant.Outlined">Scannez le code pour accéder directement</MudAlert>
-                        <MudBarcode Value="@_qrValue"
-                                    Style="text-align: center;"
-                                    Width="170"
-                                    Height="170"
-                                    BarcodeFormat="ZXing.BarcodeFormat.QR_CODE" />
+                        <MudAlert Style="text-align: center;" Severity="Severity.Warning" Variant="Variant.Outlined">Scannez le code pour accéder directement</MudAlert>
+                        <div style="text-align: center;">
+                            <BarCodes @ref="_qrCodeGenerator" QRCodeWidth="170" />
+                        </div>
                         <div class="d-flex align-center">
                             <MudProgressCircular Color="MudBlazor.Color.Primary"
                                                  Indeterminate="true"
@@ -195,4 +191,3 @@
 
     </MudContainer>
 </MudPaper>
-

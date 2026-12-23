@@ -1,6 +1,7 @@
-﻿@page "/tutos/{TypeName}/{MarkDownName}"
+@page "/tutos/{TypeName}/{MarkDownName}"
 <PageTitle>Documentation</PageTitle>
 @inject IConfiguration _configuration
+@inject HttpClient Http
 
 <MudContainer>
     @if (Loading)
@@ -36,15 +37,13 @@
         Loading = true;
         try
         {
-            using var httpClient = new HttpClient();
             var url = $"{_configuration["raw.githubusercontent.master"]}/{TypeName}/{MarkDownName}.md";
-            var content = await httpClient.GetStringAsync(url);
+            var content = await Http.GetStringAsync(url);
             await MarkdownSetValue.SetValue(content);
         }
         finally
         {
             Loading = false;
-            StateHasChanged();
         }
     }
 }

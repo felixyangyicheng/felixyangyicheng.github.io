@@ -1,4 +1,4 @@
-﻿@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.Components.Web
 @using Console=System.Console
 <style>
     .default {
@@ -139,9 +139,6 @@
             InputValues[randomIndex] = Word[randomIndex].ToString();
             InputClasses[randomIndex] = "correct";
             InputDisabled[randomIndex] = true;
-
-            // Disable the input
-            StateHasChanged();
         }
     }
 }

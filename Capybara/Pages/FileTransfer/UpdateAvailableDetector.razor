@@ -1,4 +1,4 @@
-﻿@inject IJSRuntime _jsRuntime
+@inject IJSRuntime _jsRuntime
 
 @if (_newVersionAvailable)
 {
@@ -18,10 +18,17 @@
 
     private async Task RegisterForUpdateAvailableNotification()
     {
-        await _jsRuntime.InvokeVoidAsync(
-            identifier: "registerForUpdateAvailableNotification",
-            DotNetObjectReference.Create(this),
-            nameof(OnUpdateAvailable));
+        try
+        {
+            await _jsRuntime.InvokeVoidAsync(
+                identifier: "registerForUpdateAvailableNotification",
+                DotNetObjectReference.Create(this),
+                nameof(OnUpdateAvailable));
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            System.Console.WriteLine($"[UpdateAvailableDetector] Registration failed: {ex.Message}");
+        }
     }
 
     [JSInvokable(nameof(OnUpdateAvailable))]

@@ -1,7 +1,9 @@
-﻿@page "/"
+@page "/"
+@using System.Runtime.InteropServices
 <PageTitle>Home</PageTitle>
 
 @inject IConfiguration Configuration
+@inject HttpClient Http
 <MudContainer>
     @if (Loading)
     {
@@ -67,17 +69,13 @@
         Loading = true;
         try
         {
-            using var httpClient = new HttpClient();
             var readmeUrl = $"{Configuration.GetValue<string>("raw.githubusercontent")}/README.md";
-            var result = await httpClient.GetAsync(readmeUrl);
-            using var reader = new StreamReader(await result.Content.ReadAsStreamAsync());
-            var content = await reader.ReadToEndAsync();
+            var content = await Http.GetStringAsync(readmeUrl);
             await MarkdownSetValue.SetValue(content);
         }
         finally
         {
             Loading = false;
-            StateHasChanged();
         }
 
     }

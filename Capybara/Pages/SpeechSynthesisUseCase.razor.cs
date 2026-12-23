@@ -1,4 +1,4 @@
-﻿
+
 namespace Capybara.Pages
 {
     public partial class SpeechSynthesisUseCase
@@ -144,7 +144,6 @@ namespace Capybara.Pages
         void OnClickClearLog()
         {
             this.Logs.Clear();
-            this.StateHasChanged();
         }
 
         void OnStart(object? sender, EventArgs args) { this.WriteLog("ON START!"); }

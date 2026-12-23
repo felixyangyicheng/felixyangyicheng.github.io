@@ -1,12 +1,10 @@
-﻿global using System;
-global using System.Data;
-global using System.Collections.Generic;
+// Global usings shared by the whole project.
+// Note: System, System.Collections.Generic, System.Linq, System.Threading.Tasks,
+// System.Net.Http, System.Threading etc. are already provided by the SDK's
+// ImplicitUsings and are deliberately not repeated here.
 global using System.Diagnostics.CodeAnalysis;
-global using System.Linq;
-global using System.Threading.Tasks;
 global using Microsoft.AspNetCore.Components;
 global using Toolbelt.Blazor.SpeechSynthesis;
-global using System.Runtime.InteropServices;
 global using Microsoft.AspNetCore.Components.Web;
 global using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 global using Capybara;
@@ -31,7 +29,6 @@ global using Capybara.Shared;
 global using Capybara.Models.Appointment;
 global using Heron.MudCalendar;
 global using ZXingBlazor.Components;
-global using System.Timers;
 global using Capybara.HashCheckService;
 global using Capybara.Services;
 global using Capybara.Models.VPIC;
