@@ -1,4 +1,4 @@
-﻿@page "/interops"
+@page "/interops"
 <PageTitle>JS Interop</PageTitle>
 @inject IJSRuntime JS
 @implements IAsyncDisposable
@@ -44,51 +44,94 @@
     {
         if (firstRender)
         {
-            module = await JS.InvokeAsync<IJSObjectReference>("import", $"./js/script.module.js{Version}");
-            hello = await JS.InvokeAsync<IJSObjectReference>("import", $"./js/ts/hello.js{Version}");
+            try
+            {
+                module = await JS.InvokeAsync<IJSObjectReference>("import", $"./js/script.module.js{Version}");
+                hello = await JS.InvokeAsync<IJSObjectReference>("import", $"./js/ts/hello.js{Version}");
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+            {
+                System.Console.WriteLine($"[JsTsInterps] Module import failed: {ex.Message}");
+            }
         }
     }
 
     async Task ModulelAlert()
     {
-        await module.InvokeVoidAsync("ModulAlert", "Modulel Alert");
+        try
+        {
+            await module.InvokeVoidAsync("ModulAlert", "Modulel Alert");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            System.Console.WriteLine($"[JsTsInterps] ModulAlert failed: {ex.Message}");
+        }
     }
 
     async Task ModulelPrompt()
     {
-        string answer = await module.InvokeAsync<string>("ModulePrompt", "Module Prompt say what?");
-        Message = $"Prompt:{(string.IsNullOrEmpty(answer) ? "nothing" : answer)}";
-        StateHasChanged();
+        try
+        {
+            string answer = await module.InvokeAsync<string>("ModulePrompt", "Module Prompt say what?");
+            Message = $"Prompt:{(string.IsNullOrEmpty(answer) ? "nothing" : answer)}";
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            System.Console.WriteLine($"[JsTsInterps] ModulePrompt failed: {ex.Message}");
+        }
     }
 
     async Task Prompt()
     {
-
-        string answer = await JS.InvokeAsync<string>("prompt", "say what?");
-        Message = $"Prompt:{(string.IsNullOrEmpty(answer) ? "nothing" : answer)}";
-
-        StateHasChanged();
+        try
+        {
+            string answer = await JS.InvokeAsync<string>("prompt", "say what?");
+            Message = $"Prompt:{(string.IsNullOrEmpty(answer) ? "nothing" : answer)}";
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            System.Console.WriteLine($"[JsTsInterps] prompt failed: {ex.Message}");
+        }
     }
 
 
     async Task ScriptPrompt()
     {
-        string answer = await JS.InvokeAsync<string>("ScriptPrompt", "say what?");
-        Message = $"Prompt:{(string.IsNullOrEmpty(answer) ? "nothing" : answer)}";
-
-        StateHasChanged();
+        try
+        {
+            string answer = await JS.InvokeAsync<string>("ScriptPrompt", "say what?");
+            Message = $"Prompt:{(string.IsNullOrEmpty(answer) ? "nothing" : answer)}";
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            System.Console.WriteLine($"[JsTsInterps] ScriptPrompt failed: {ex.Message}");
+        }
     }
 
     async Task ScriptAlert()
     {
-        await JS.InvokeVoidAsync("ScriptAlert", "Script Alert");
+        try
+        {
+            await JS.InvokeVoidAsync("ScriptAlert", "Script Alert");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            System.Console.WriteLine($"[JsTsInterps] ScriptAlert failed: {ex.Message}");
+        }
     }
 
 
     async Task HelloAlert()
     {
-        await hello.InvokeVoidAsync("HelloInstance.hello");
-        await hello.InvokeVoidAsync("Hello.goodbye");
+        try
+        {
+            await hello.InvokeVoidAsync("HelloInstance.hello");
+            await hello.InvokeVoidAsync("Hello.goodbye");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            System.Console.WriteLine($"[JsTsInterps] HelloAlert failed: {ex.Message}");
+        }
     }
 
 }

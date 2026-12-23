@@ -1,4 +1,4 @@
-﻿@page "/PWANotif"
+@page "/PWANotif"
 <PageTitle>Notifications</PageTitle>
 @inject HttpClient _httpClient
 @inject IJSRuntime JSRuntime
@@ -13,7 +13,16 @@
     }
     private async Task RequestNotificationSubscriptionAsync()
     {
-        var subscription = await JSRuntime.InvokeAsync<NotificationSubscription>("blazorPushNotifications.requestSubscription");
+        NotificationSubscription? subscription = null;
+        try
+        {
+            subscription = await JSRuntime.InvokeAsync<NotificationSubscription>("blazorPushNotifications.requestSubscription");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            Console.WriteLine($"[WebSentNotification] requestSubscription failed: {ex.Message}");
+            return;
+        }
         Console.WriteLine(subscription);
         if (subscription != null)
         {

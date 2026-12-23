@@ -1,4 +1,4 @@
-﻿
+
 
 namespace Capybara.Pages.FileTransfer
 {
@@ -28,14 +28,30 @@ namespace Capybara.Pages.FileTransfer
             {
                 System.Console.WriteLine("Reception des informations sur le candidat de l'émetteur");
                 await InvokeAsync(StateHasChanged);
-                await JSRuntime.InvokeVoidAsync("receiveIceCandidate", candidate);
+                try
+                {
+                    await JSRuntime.InvokeVoidAsync("receiveIceCandidate", candidate);
+                }
+                catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+                {
+                    System.Console.WriteLine($"[FileTransferReceiver] receiveIceCandidate failed: {ex.Message}");
+                    throw;
+                }
             });
 
             _hub.On<string>("ReceiveOffer", async (offer) =>
             {
                 System.Console.WriteLine("Réception de l'instruction de demande de canal réseau");
                 await InvokeAsync(StateHasChanged);
-                await JSRuntime.InvokeVoidAsync("createReceiverConnection", offer);
+                try
+                {
+                    await JSRuntime.InvokeVoidAsync("createReceiverConnection", offer);
+                }
+                catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+                {
+                    System.Console.WriteLine($"[FileTransferReceiver] createReceiverConnection failed: {ex.Message}");
+                    throw;
+                }
             });
             _hub.On("ReceiveSwitchConnectionType", async () =>
             {
@@ -57,7 +73,15 @@ namespace Capybara.Pages.FileTransfer
             });
 
             await _hub.StartAsync();
-            await JSRuntime.InvokeVoidAsync("initialization", _objRef, Configuration["StunServer"]);
+            try
+            {
+                await JSRuntime.InvokeVoidAsync("initialization", _objRef, Configuration["StunServer"]);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+            {
+                System.Console.WriteLine($"[FileTransferReceiver] initialization failed: {ex.Message}");
+                throw;
+            }
 
             var result = await _hub.InvokeAsync<string>("JoinRoom", RoomId);
             if (result != "ok")
@@ -151,7 +175,15 @@ namespace Capybara.Pages.FileTransfer
 
         private async Task DownloadFileAsync(string fileName)
         {
-            await JSRuntime.InvokeVoidAsync("saveToFileWithBufferAndName", fileName, _files.First(x => x.FileName == fileName).FileContext);
+            try
+            {
+                await JSRuntime.InvokeVoidAsync("saveToFileWithBufferAndName", fileName, _files.First(x => x.FileName == fileName).FileContext);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+            {
+                System.Console.WriteLine($"[FileTransferReceiver] saveToFileWithBufferAndName failed: {ex.Message}");
+                throw;
+            }
         }
 
         public void Dispose()

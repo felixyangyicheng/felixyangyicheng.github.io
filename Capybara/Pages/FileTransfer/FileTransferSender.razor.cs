@@ -61,25 +61,57 @@ namespace Capybara.Pages.FileTransfer
                 System.Console.WriteLine("Entrée du destinataire");
                 _isReceiverJoined = true;
                 await InvokeAsync(StateHasChanged);
-                await JSRuntime.InvokeVoidAsync("createSenderConnection");
+                try
+                {
+                    await JSRuntime.InvokeVoidAsync("createSenderConnection");
+                }
+                catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+                {
+                    System.Console.WriteLine($"[FileTransferSender] createSenderConnection failed: {ex.Message}");
+                    throw;
+                }
             });
 
             _hub.On<string>("ReceiveReceiverIceCandidate", async (candidate) =>
             {
                 System.Console.WriteLine("Réception des informations sur le candidat de la partie destinataire");
                 await InvokeAsync(StateHasChanged);
-                await JSRuntime.InvokeVoidAsync("receiveIceCandidate", candidate);
+                try
+                {
+                    await JSRuntime.InvokeVoidAsync("receiveIceCandidate", candidate);
+                }
+                catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+                {
+                    System.Console.WriteLine($"[FileTransferSender] receiveIceCandidate failed: {ex.Message}");
+                    throw;
+                }
             });
 
             _hub.On<string>("ReceiveAnswer", async (answer) =>
             {
                 System.Console.WriteLine("Réception de l'instruction de réponse du canal réseau");
-                await JSRuntime.InvokeVoidAsync("receiveAnswer", answer);
+                try
+                {
+                    await JSRuntime.InvokeVoidAsync("receiveAnswer", answer);
+                }
+                catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+                {
+                    System.Console.WriteLine($"[FileTransferSender] receiveAnswer failed: {ex.Message}");
+                    throw;
+                }
                 await InvokeAsync(StateHasChanged);
             });
             await _hub.StartAsync();
 
-            await JSRuntime.InvokeVoidAsync("initialization", _objRef, Configuration["StunServer"]);
+            try
+            {
+                await JSRuntime.InvokeVoidAsync("initialization", _objRef, Configuration["StunServer"]);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+            {
+                System.Console.WriteLine($"[FileTransferSender] initialization failed: {ex.Message}");
+                throw;
+            }
 
             _roomId = await _hub.InvokeAsync<int>("CreateRoom");
             _qrValue = $"{NavigationManager.BaseUri}file-transfer/receiver/{_roomId}";
@@ -292,6 +324,11 @@ namespace Capybara.Pages.FileTransfer
 
 				file.State = FileTransferStateEnum.Sent;
 			}
+			catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+			{
+				System.Console.WriteLine($"[FileTransferSender] SendFileAsync interop failed: {ex.Message}");
+				throw;
+			}
 			finally
 			{
 				// Release the semaphore slot when the file is sent
@@ -334,8 +371,16 @@ namespace Capybara.Pages.FileTransfer
                     FileMetadata fileMetadata = file as FileMetadata;
                     if (_connectionType == ConnectionTypeEnum.WebRTC)
                     {
-                        await JSRuntime.InvokeVoidAsync("sendFileInfo", JsonSerializer.Serialize(fileMetadata));
-                        await JSRuntime.InvokeVoidAsync("sendFile", file.FileContext);
+                        try
+                        {
+                            await JSRuntime.InvokeVoidAsync("sendFileInfo", JsonSerializer.Serialize(fileMetadata));
+                            await JSRuntime.InvokeVoidAsync("sendFile", file.FileContext);
+                        }
+                        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+                        {
+                            System.Console.WriteLine($"[FileTransferSender] queue sendFile failed: {ex.Message}");
+                            throw;
+                        }
                     }
                     else if (_connectionType == ConnectionTypeEnum.ServiceRelay)
                     {
