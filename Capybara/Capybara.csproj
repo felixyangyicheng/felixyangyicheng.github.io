@@ -27,10 +27,10 @@
 		<PackageReference Include="BootstrapBlazor" Version="10.4.0" />
 		<PackageReference Include="BootstrapBlazor.Markdown" Version="10.0.0" />
 		<PackageReference Include="Heron.MudCalendar" Version="4.0.0" />
-		<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.0-preview.5.26302.115" />
-		<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="11.0.0-preview.5.26302.115" PrivateAssets="all" />
-        <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.0-preview.5.26302.115" />
-	    <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.0-preview.5.26302.115" />    
+		<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.1" />
+		<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="11.0.1" PrivateAssets="all" />
+        <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.1" />
+	    <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.1" />    
 		<PackageReference Include="MudBlazor" Version="9.1.0" />
         <PackageReference Include="BlazorPro.Spinkit" Version="1.2.0" />
         <PackageReference Include="ReactorBlazorQRCodeScanner" Version="1.0.10" />
