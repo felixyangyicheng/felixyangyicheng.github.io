@@ -12,6 +12,10 @@ on:
       # Runs every sunday 05.00 PM UTC (22.30 PM IST Equivalent). Pattern - "*(0-59 minute) *(0-23 hour) *(1-31 day of the month) *(1-12 month) *(0-6 day of the week)"
       - cron: '0 17 * * 0'
 
+# Cancel superseded runs of the same workflow on the same branch.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
 permissions:
   contents: write
   pages: write
@@ -30,6 +34,7 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 11.0.1xx
+          cache: true
       # Generate Navigation json file
       - name: Generate Navigation
         shell: pwsh
@@ -42,7 +47,7 @@ jobs:
 
       # Restore Dependencies
       - name: Restore dependencies
-        run: dotnet restore ./Capybara/Capybara.csproj
+        run: dotnet restore ./Capybara.sln
 
       # Check Vulnerable Nuget Packages
       - name: Checking Vulnerable Nuget Packages
@@ -66,16 +71,17 @@ jobs:
 
       # Build Blazor Project
       - name: Build Blazor Project
-        run: dotnet build ./Capybara/Capybara.csproj --configuration Release --no-restore
+        run: dotnet build ./Capybara.sln --configuration Release --no-restore
+
+      # Run unit tests (the workflow name promises tests — now it actually runs them)
+      - name: Run tests
+        run: dotnet test ./Capybara.Test/Capybara.Test.csproj -c Release --no-build --nologo
         
-      # Install dotnet report generator
-      - name: Install .NET Report Generator
-        run: dotnet tool install -g dotnet-reportgenerator-globaltool
         
 
       # Publishes Blazor project to the release-folder
       - name: Publish Blazor Project
-        run: dotnet publish ./Capybara.sln -c:Release -p:GHPages=true -o dist/Capybara --nologo
+        run: dotnet publish ./Capybara.sln -c:Release -o dist/Capybara --nologo
         
       # touch 404.html & .nojekyll # Supprime la dernière ligne du fichier # Ajoute la date et l'heure actuelles à la fin du fichier
       - name: touch 404.html & .nojekyll

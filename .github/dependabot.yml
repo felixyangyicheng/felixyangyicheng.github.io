@@ -1,0 +1,22 @@
+version: 2
+updates:
+  # .NET packages for the Blazor app.
+  - package-ecosystem: nuget
+    directory: /Capybara
+    target-branch: master
+    schedule:
+      interval: weekly
+
+  # .NET packages for the test project.
+  - package-ecosystem: nuget
+    directory: /Capybara.Test
+    target-branch: master
+    schedule:
+      interval: weekly
+
+  # GitHub Actions versions used by the build workflow.
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: master
+    schedule:
+      interval: weekly
