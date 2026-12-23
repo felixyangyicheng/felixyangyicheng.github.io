@@ -8,7 +8,7 @@ Bienvenue sur le dépôt source de mon portfolio personnel, développé avec **B
 
 ## 🔧 Technologies utilisées
 
-* **Blazor WebAssembly (.NET 10)**
+* **Blazor WebAssembly (.NET 11)**
 * **Progressive Web App** (manifest.json, service-worker.js)
 * **GitHub Actions** pour CI/CD
 * **Données structurées JSON** (contenus dynamiques multilingues)
@@ -210,4 +210,4 @@ Retrouvez-moi sur :
 **📝 命名修正**
 - `utterancet` → `utterance`（SpeechSynthesisUseCase 中 10 处）
 
-Dernière modification: 2026-12-23T11:25:AMZ
+Dernière modification: 2026-12-23T05:33:PMZ

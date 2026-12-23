@@ -3,49 +3,49 @@
     {
       "Children": {
         "Children": [],
-        "Url": "/docs/amd_ollama/amd_rocm_ollama_rx6500xt-fr",
         "IsFolder": false,
-        "Title": "amd rocm ollama rx6500xt fr"
+        "Title": "amd rocm ollama rx6500xt fr",
+        "Url": "/docs/amd_ollama/amd_rocm_ollama_rx6500xt-fr"
       },
-      "Url": "",
       "IsFolder": true,
-      "Title": "AMD Ollama"
+      "Title": "AMD Ollama",
+      "Url": ""
     },
     {
       "Children": {
         "Children": [],
-        "Url": "/docs/caddyserver/basiccaddyfilesample-fr",
         "IsFolder": false,
-        "Title": "BasicCaddyfileSample fr"
+        "Title": "BasicCaddyfileSample fr",
+        "Url": "/docs/caddyserver/basiccaddyfilesample-fr"
       },
-      "Url": "",
       "IsFolder": true,
-      "Title": "CaddyServer"
+      "Title": "CaddyServer",
+      "Url": ""
     },
     {
       "Children": {
         "Children": [],
-        "Url": "/docs/cockpit/cockpit_installation-fr",
         "IsFolder": false,
-        "Title": "Cockpit installation fr"
+        "Title": "Cockpit installation fr",
+        "Url": "/docs/cockpit/cockpit_installation-fr"
       },
-      "Url": "",
       "IsFolder": true,
-      "Title": "Cockpit"
+      "Title": "Cockpit",
+      "Url": ""
     },
     {
       "Children": {
         "Children": [],
-        "Url": "/docs/jenkins/bashsample_automateddockercomposedeployment-fr",
         "IsFolder": false,
-        "Title": "BashSample AutomatedDockerComposeDeployment fr"
+        "Title": "BashSample AutomatedDockerComposeDeployment fr",
+        "Url": "/docs/jenkins/bashsample_automateddockercomposedeployment-fr"
       },
-      "Url": "",
       "IsFolder": true,
-      "Title": "Jenkins"
+      "Title": "Jenkins",
+      "Url": ""
     }
   ],
-  "Url": "/docs",
   "IsFolder": true,
-  "Title": "Docs"
+  "Title": "Docs",
+  "Url": "/docs"
 }

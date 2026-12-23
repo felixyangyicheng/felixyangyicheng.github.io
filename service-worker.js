@@ -1,4 +1,4 @@
-/* Manifest version: +lYz+pW/ */
+/* Manifest version: uCvaOP0Q */
 // Caution! Be sure you understand the caveats before publishing an application with
 // offline support. See https://aka.ms/blazor-offline-considerations
 
@@ -53,7 +53,7 @@ self.addEventListener('push', event => {
     event.waitUntil(
         self.registration.showNotification('Service Monitor', {
             body: payload.message,
-            icon: 'imge/icon-512.png',
+            icon: 'img/icon-512.png',
             vibrate: [100, 50, 100],
             data: { url: payload.url }
         })
