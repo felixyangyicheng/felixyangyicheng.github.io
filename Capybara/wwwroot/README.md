@@ -8,7 +8,7 @@ Bienvenue sur le dépôt source de mon portfolio personnel, développé avec **B
 
 ## 🔧 Technologies utilisées
 
-* **Blazor WebAssembly (.NET 10)**
+* **Blazor WebAssembly (.NET 11)**
 * **Progressive Web App** (manifest.json, service-worker.js)
 * **GitHub Actions** pour CI/CD
 * **Données structurées JSON** (contenus dynamiques multilingues)
