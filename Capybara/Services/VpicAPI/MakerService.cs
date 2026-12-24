@@ -1,4 +1,7 @@
-﻿
+// BCL type (System.Data.NoNullAllowedException) — it exists in .NET for browser too,
+// unlike MD5; no custom exception type needed.
+using System.Data;
+
 namespace Capybara.Services.VpicAPI;
 
 public class MakerService : IMakerService
