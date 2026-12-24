@@ -81,9 +81,11 @@ jobs:
         
         
 
-      # Publishes Blazor project to the release-folder
+      # Publishes Blazor project to the release-folder (project-level: publishing
+      # the .sln with -o also emits the test project's assemblies into dist and
+      # triggers NETSDK1194)
       - name: Publish Blazor Project
-        run: dotnet publish ./Capybara.sln -c:Release -o dist/Capybara --nologo
+        run: dotnet publish ./Capybara/Capybara.csproj -c:Release -o dist/Capybara --nologo
         
       # touch 404.html & .nojekyll # Supprime la dernière ligne du fichier # Ajoute la date et l'heure actuelles à la fin du fichier
       - name: touch 404.html & .nojekyll
