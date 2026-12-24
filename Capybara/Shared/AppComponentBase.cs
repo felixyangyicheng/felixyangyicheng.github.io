@@ -1,4 +1,3 @@
-﻿using BootstrapBlazor.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
@@ -6,7 +5,6 @@ namespace Capybara.Shared
 {
     public abstract partial class AppComponentBase : ComponentBase, IDisposable
     {
-        [Inject, NotNull] protected MessageService? MessageService { get; set; }
         [Inject, NotNull] protected IJSRuntime? JSRuntime { get; set; }
         [Inject, NotNull] protected NavigationManager? NavigationManager { get; set; }
 

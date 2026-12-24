@@ -10,8 +10,7 @@
         <Pulse />
     }
     <div style="width: 100%; height: 70vh;">
-        <Markdown @ref="MarkdownSetValue" Value="@MarkdownString" ValueChanged="SetMarkdownString" @bind-Html="@HtmlString" IsViewer="true" />
-
+        <div style="height: 100%; overflow-y: auto;">@((MarkupString)MarkdownRenderer.ToHtml(MarkdownString))</div>
     </div>
 </MudContainer>
 
@@ -21,17 +20,7 @@
     [Parameter]
     public string? TypeName { get; set; } = "";
     private string? MarkdownString { get; set; } = "### README.md";
-    private string? HtmlString { get; set; }
     private bool Loading { get; set; }
-    [NotNull]
-    private Markdown? MarkdownSetValue { get; set; }
-
-    protected async Task SetMarkdownString(string text)
-    {
-        MarkdownString = text;
-        await InvokeAsync(StateHasChanged);
-
-    }
     protected override async Task OnParametersSetAsync()
     {
         Loading = true;
@@ -39,7 +28,7 @@
         {
             var url = $"{_configuration["raw.githubusercontent.master"]}/{TypeName}/{MarkDownName}.md";
             var content = await Http.GetStringAsync(url);
-            await MarkdownSetValue.SetValue(content);
+            MarkdownString = content;
         }
         finally
         {

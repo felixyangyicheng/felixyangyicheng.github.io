@@ -1,8 +1,3 @@
-﻿
-
-
-using BootstrapBlazor.Components;
-
 namespace Capybara.Pages.Schedules.GuestViews
 {
 	public partial class MakeAppointment
@@ -11,7 +6,9 @@ namespace Capybara.Pages.Schedules.GuestViews
 		[Inject]
 		private IDialogService DialogService { get; set; } = default!;
 		private CustomCalendarItem SubmitModel { get; set; } = new();
-		private string GetColor(Color color) => $"var(--mud-palette-{color.ToDescriptionString()})";
+		// MudBlazor CSS variables use the lower-cased enum name (e.g. --mud-palette-secondary);
+		// previously this relied on BootstrapBlazor's ToDescriptionString() extension.
+		private string GetColor(Color color) => $"var(--mud-palette-{color.ToString().ToLowerInvariant()})";
 		private bool IsPassed(CustomCalendarItem item)
 		{ return DateTime.Now >= item.Start; }
 

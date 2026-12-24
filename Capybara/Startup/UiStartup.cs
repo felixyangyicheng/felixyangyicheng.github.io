@@ -1,7 +1,7 @@
 namespace Capybara.Startup;
 
 /// <summary>
-/// UI component-library registrations: ApexCharts, BootstrapBlazor and MudBlazor.
+/// UI component-library registrations: ApexCharts and MudBlazor.
 /// </summary>
 public static class UiStartup
 {
@@ -17,8 +17,6 @@ public static class UiStartup
                 Theme = new Theme { Palette = PaletteType.Palette6 }
             };
         });
-
-        builder.Services.AddBootstrapBlazor();
 
         builder.Services.AddMudServices(config =>
         {
