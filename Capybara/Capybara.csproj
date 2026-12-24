@@ -45,6 +45,10 @@
     <ServiceWorker Include="wwwroot\service-worker.js" PublishedContent="wwwroot\service-worker.published.js" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Lets the test project verify the managed MD5 implementation directly. -->
+    <InternalsVisibleTo Include="Capybara.Test" />
+  </ItemGroup>
+  <ItemGroup>
     <Folder Include="Models\Dominos\" />
     <Folder Include="wwwroot\docs\" />
     <Folder Include="wwwroot\public\" />
