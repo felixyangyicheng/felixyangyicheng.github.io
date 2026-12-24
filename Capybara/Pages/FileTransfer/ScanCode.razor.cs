@@ -1,4 +1,4 @@
-﻿
+
 
 namespace Capybara.Pages.FileTransfer
 {
@@ -27,7 +27,6 @@ namespace Capybara.Pages.FileTransfer
         public bool DecodeContinuously { get; set; }
         public bool DecodeAllFormats { get; set; }
         public bool Screenshot { get; set; }
-        public bool StreamFromZxing { get; set; }
 
         private string? message;
 

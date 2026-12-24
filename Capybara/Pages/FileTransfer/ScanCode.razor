@@ -1,4 +1,4 @@
-﻿@using BootstrapBlazor.Components
+@using BootstrapBlazor.Components
 @using Capybara.Shared
 @using ZXingBlazor.Components
 @page "/CodeScan"
@@ -37,10 +37,6 @@
         <label for="l4">录屏解码</label>
         <br />
 
-        <input id="l5" type="checkbox" @bind-value="StreamFromZxing" />
-        <label for="l5">使用zxing内置视频流打开方式</label>
-        <br />
-
         @if (Pdf417 | DecodeAllFormats)
         {
             <b>Result:</b>
@@ -69,8 +65,7 @@
                            Pdf417Only="Pdf417"
                            Decodeonce="!DecodeContinuously"
                            DecodeAllFormats="DecodeAllFormats"
-                           Screenshot="Screenshot"
-                           StreamFromZxing="StreamFromZxing" />
+                           Screenshot="Screenshot" />
 
         }
         <p>@message</p>
