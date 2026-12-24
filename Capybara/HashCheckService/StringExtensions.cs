@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Capybara.HashCheckService;
 
 /// <summary>
@@ -8,6 +10,9 @@ public static class StringExtensions
 {
     public static string ToUpperOrLower(this string value, bool isToUpper)
     {
-        return isToUpper ? value.ToUpper() : value.ToLower();
+        // Culture-sensitive casing would corrupt hex digests for users whose UI
+        // culture maps i -> İ etc. (Turkish). Hash output is ASCII, so invariant
+        // culture is the correct choice.
+        return isToUpper ? value.ToUpper(CultureInfo.InvariantCulture) : value.ToLower(CultureInfo.InvariantCulture);
     }
 }
