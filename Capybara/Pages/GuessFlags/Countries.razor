@@ -1,4 +1,4 @@
-﻿@page "/countriesquiz"
+@page "/countriesquiz"
 <PageTitle>Country Flags</PageTitle>
 @inject HttpClient _httpClient
 @inject IJSRuntime JSRuntime
@@ -57,7 +57,7 @@
 
                     @foreach (var i in FlagsViewed)
                     {
-                        <MudGrid>
+                        <MudGrid @key="i.Order">
                             <MudItem xs="8">
 
                                 @if (i.Proposed.Count > 0)

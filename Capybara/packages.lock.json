@@ -24,14 +24,11 @@
           "Microsoft.AspNetCore.Components.Web": "3.1.2"
         }
       },
-      "CodeBeam.MudBlazor.Extensions": {
+      "BlazorWasmPreRendering.Build": {
         "type": "Direct",
-        "requested": "[9.14.0, )",
-        "resolved": "9.14.0",
-        "contentHash": "Xe95ljYZI6NQZejyUIoGn0nl7Fo9kSZRPjGWHPVTUS+pZ0/RBdUq3dmXXfO82VjQ3eCJLqIJwcBrnzCQxjAHUA==",
-        "dependencies": {
-          "MudBlazor": "9.14.0"
-        }
+        "requested": "[11.0.0, )",
+        "resolved": "11.0.0",
+        "contentHash": "YuH+37WpJh2YRIVyUBIzxUzHLfugC55Q5yfY1m/9djhHid/zxGzvf9Jd1DjV+Qr82GOMrOXpI18eUDoYx26MUA=="
       },
       "Heron.MudCalendar": {
         "type": "Direct",

@@ -41,12 +41,122 @@ a,
         text-decoration: underline;
     }
 
-.btn:focus,
-.btn:active:focus,
-.btn-link.nav-link:focus,
-.form-control:focus,
-.form-check-input:focus {
-    box-shadow: 0 0 0 0.15rem #fff, 0 0 0 0.3rem var(--mud-palette-primary, #12467e);
+/* ===== Bootstrap-lite : uniquement les classes réellement utilisées par les pages
+   (btn*, shadow, p-/m-/w-*, card, form-control, table*). Remplace bootstrap.min.css
+   (162 Ko) et animate.min.css (72 Ko), supprimés de index.html. ===== */
+.btn {
+    display: inline-block;
+    font-weight: 500;
+    line-height: 1.5;
+    text-align: center;
+    vertical-align: middle;
+    cursor: pointer;
+    user-select: none;
+    border: 1px solid transparent;
+    padding: 0.375rem 0.75rem;
+    font-size: 0.9rem;
+    border-radius: 8px;
+    transition: color .15s ease-in-out, background-color .15s ease-in-out, border-color .15s ease-in-out, box-shadow .15s ease-in-out;
+}
+
+    .btn:focus,
+    .btn-link.nav-link:focus,
+    .form-control:focus,
+    .form-check-input:focus {
+        box-shadow: 0 0 0 0.15rem #fff, 0 0 0 0.3rem var(--mud-palette-primary, #12467e);
+        outline: 0;
+    }
+
+.btn-primary {
+    color: #fff;
+    background-color: var(--mud-palette-primary, #12467e);
+    border-color: var(--mud-palette-primary, #12467e);
+}
+
+    .btn-primary:hover, .btn-primary:focus {
+        background-color: #0d3560;
+        border-color: #0d3560;
+        color: #fff;
+    }
+
+.btn-outline-success {
+    color: var(--mud-palette-success, #2a9d8f);
+    border-color: var(--mud-palette-success, #2a9d8f);
+    background-color: transparent;
+}
+
+    .btn-outline-success:hover {
+        color: #fff;
+        background-color: var(--mud-palette-success, #2a9d8f);
+    }
+
+.btn-warning {
+    color: #1a2333;
+    background-color: var(--mud-palette-warning, #e9a23b);
+    border-color: var(--mud-palette-warning, #e9a23b);
+}
+
+    .btn-warning:hover {
+        filter: brightness(0.95);
+        color: #1a2333;
+    }
+
+.shadow {
+    box-shadow: 0 0.5rem 1rem rgba(18, 42, 70, 0.18);
+}
+
+.p-2 {
+    padding: 0.5rem;
+}
+
+.m-1 {
+    margin: 0.25rem;
+}
+
+.w-25 {
+    width: 25%;
+}
+
+.card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--mud-palette-surface, #fff);
+    border: 1px solid var(--mud-palette-divider, #e3eaf4);
+    border-radius: 12px;
+    padding: 1rem;
+}
+
+.form-control {
+    display: block;
+    width: 100%;
+    padding: 0.375rem 0.75rem;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--mud-palette-text-primary, #22314a);
+    background-color: var(--mud-palette-surface, #fff);
+    border: 1px solid var(--mud-palette-lines-inputs, #b9c8dc);
+    border-radius: 8px;
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 1rem;
+}
+
+    .table th,
+    .table td {
+        padding: 0.5rem;
+        vertical-align: top;
+        border-top: 1px solid var(--mud-palette-divider, #e3eaf4);
+        text-align: left;
+    }
+
+.table-dark {
+    color: #fff;
+    background-color: var(--mud-palette-dark, #122a46);
 }
 
 .content {

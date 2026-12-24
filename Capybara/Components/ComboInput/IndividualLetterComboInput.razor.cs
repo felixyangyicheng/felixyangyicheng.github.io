@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using System;
 using System.Diagnostics.CodeAnalysis;
@@ -146,7 +146,7 @@ namespace Capybara.Components.ComboInput
                         _pendingFocusIndex = nextIdx.Value;
                         // 立即尝试聚焦下一格；如果 DOM 还没更新，OnAfterRenderAsync 会再次补偿。
                         await FocusIndexAsync(nextIdx.Value);
-                        StateHasChanged();
+                        // 事件处理器结束后渲染器会自动重渲染，无需手动 StateHasChanged。
                     }
                 }
             }

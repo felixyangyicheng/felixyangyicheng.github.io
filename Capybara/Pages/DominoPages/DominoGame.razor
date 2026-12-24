@@ -1,4 +1,4 @@
-﻿
+
 @page "/domino/game/{hostId}/{numberOfPlayers:int}/{numberOfRounds:int}"
 <PageTitle>Domino - Game</PageTitle>
 @inject NavigationManager Navigation
@@ -113,7 +113,7 @@
         <ul>
             @foreach (var player in currentGame.Players)
             {
-                <li>@player.Name: @player.Score</li>
+                <li @key="player.ConnectionId">@player.Name: @player.Score</li>
             }
         </ul>
     }

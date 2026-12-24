@@ -1,4 +1,4 @@
-﻿@page "/GuessBreed"
+@page "/GuessBreed"
 <PageTitle>Guess the Breed</PageTitle>
 @inject HttpClient _httpClient
 @inject IJSRuntime JSRuntime
@@ -55,7 +55,7 @@
                     
                     @foreach (var i in DogBreedsViewed)
                     {
-                        <MudGrid id="view">
+                        <MudGrid id="view" @key="i.BreedName">
                             <MudItem xs="6">
                                 <MudImage Width="100"  Src="@i.ImageUrl" ></MudImage>
                             </MudItem>

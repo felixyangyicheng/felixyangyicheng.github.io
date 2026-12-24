@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+
 namespace Capybara.Startup;
 
 /// <summary>
@@ -5,20 +7,30 @@ namespace Capybara.Startup;
 /// </summary>
 public static class UiStartup
 {
-    public static void AddUiStartup(this WebAssemblyHostBuilder builder)
+    public static void AddUiStartup(this WebAssemblyHostBuilder builder) =>
+        builder.Services.AddUiServices();
+
+    /// <summary>
+    /// IServiceCollection overload. Also used by the pre-rendering server
+    /// (see BlazorWasmPreRendering.Build and the static ConfigureServices()
+    /// in Program.cs).
+    /// </summary>
+    public static void AddUiServices(this IServiceCollection services)
     {
-        builder.Services.AddApexCharts(e =>
+        services.AddApexCharts(e =>
         {
             e.GlobalOptions = new ApexChartBaseOptions
             {
 #if DEBUG
                 Debug = true,
+#else
+                Debug = false,
 #endif
                 Theme = new Theme { Palette = PaletteType.Palette6 }
             };
         });
 
-        builder.Services.AddMudServices(config =>
+        services.AddMudServices(config =>
         {
             config.SnackbarConfiguration.PositionClass = Defaults.Classes.Position.BottomLeft;
             config.SnackbarConfiguration.PreventDuplicates = false;

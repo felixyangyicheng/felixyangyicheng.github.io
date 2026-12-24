@@ -3,7 +3,7 @@
 <PageTitle>Home</PageTitle>
 
 @inject IConfiguration Configuration
-@inject HttpClient Http
+@inject MarkdownCacheService MarkdownCache
 <MudContainer>
     <div class="cdl-hero">
         <MudText Typo="Typo.h4">Capybara</MudText>
@@ -18,7 +18,16 @@
     }
     <MudPaper Class="cdl-readme pa-4 pa-sm-6 mb-4" Elevation="1">
         <div style="width: 100%; height: 70vh;">
-            <div style="height: 100%; overflow-y: auto;">@((MarkupString)MarkdownRenderer.ToHtml(MarkdownString))</div>
+            <div style="height: 100%; overflow-y: auto;">
+                @if (!string.IsNullOrEmpty(ErrorMessage))
+                {
+                    <MudAlert Severity="Severity.Warning">@ErrorMessage</MudAlert>
+                }
+                else
+                {
+                    @((MarkupString)HtmlString)
+                }
+            </div>
         </div>
     </MudPaper>
 
@@ -59,24 +68,30 @@
 
 </details>
 @code {
-    private string? MarkdownString { get; set; } = "### README.md";
+    private string HtmlString { get; set; } = "";
+    private string? ErrorMessage { get; set; }
     private bool Loading { get; set; }
     protected override async Task OnParametersSetAsync()
     {
+        // HTML rendu mis en cache par URL (MarkdownCacheService) : le README
+        // n'est re-téléchargé ni re-analyse Markdig qu'à la première visite.
         Loading = true;
+        ErrorMessage = null;
         try
         {
             var readmeUrl = $"{Configuration.GetValue<string>("raw.githubusercontent")}/README.md";
-            var content = await Http.GetStringAsync(readmeUrl);
-            MarkdownString = content;
+            HtmlString = await MarkdownCache.GetHtmlAsync(readmeUrl);
+        }
+        catch (HttpRequestException ex)
+        {
+            // Le README distant est indisponible : message clair plutôt qu'une
+            // exception non gérée qui casserait la page entière.
+            ErrorMessage = $"README indisponible ({ex.Message}).";
         }
         finally
         {
             Loading = false;
         }
-
     }
-
-
 
 }

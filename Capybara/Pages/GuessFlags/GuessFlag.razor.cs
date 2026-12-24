@@ -183,7 +183,10 @@ namespace Capybara.Pages.GuessFlags
                 return;
             }
 
-            await InvokeAsync(StateHasChanged);
+            // No per-second re-render: the page does not display the countdown
+            // (SecondsLeft only feeds the score), so re-rendering the whole page
+            // — flag image, input boxes, viewed-flags list — every second was
+            // wasted work. A render still happens when the round ends.
         }
 
         private void StartTimer()

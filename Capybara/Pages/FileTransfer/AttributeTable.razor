@@ -1,4 +1,4 @@
-﻿﻿
+
 <br />
 <br />
 <br />
@@ -31,7 +31,7 @@
                 <tbody>
                     @foreach (var item in Items)
                     {
-                        <tr>
+                        <tr @key="item.Name">
                             <td><div class="table-cell">@item.Name</div></td>
                             <td><div class="table-cell">@item.Description</div></td>
                             <td><div class="table-cell">@item.Type</div></td>

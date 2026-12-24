@@ -34,75 +34,66 @@ internal static class ManagedMd5
 
     public static byte[] HashData(byte[] data)
     {
-        var bitLength = (long)data.Length * 8;
+        var hasher = new IncrementalMd5();
+        hasher.Append(data);
+        return hasher.FinalizeHash();
+    }
 
-        // Pad: 0x80, then zeros so length ≡ 56 (mod 64), then 8-byte LE bit count.
-        var padLength = (55 - data.Length % 64 + 64) % 64;
-        var totalLength = data.Length + 1 + padLength + 8;
-        var buffer = new byte[totalLength];
-        Array.Copy(data, buffer, data.Length);
-        buffer[data.Length] = 0x80;
-        for (var i = 0; i < 8; i++)
+    /// <summary>
+    /// Processes one 64-byte block: the working variables (aa..dd) run the
+    /// 64-round inner loop, then their increments are folded into the running
+    /// state (a..d). Identical math to the classic one-shot implementation.
+    /// </summary>
+    private static void ProcessBlock(ReadOnlySpan<byte> source, int offset, ref uint a, ref uint b, ref uint c, ref uint d)
+    {
+        var m = new uint[16];
+        for (var j = 0; j < 16; j++)
         {
-            buffer[totalLength - 8 + i] = (byte)(bitLength >> (8 * i));
+            var p = offset + j * 4;
+            m[j] = (uint)(source[p] | (source[p + 1] << 8) | (source[p + 2] << 16) | (source[p + 3] << 24));
         }
 
-        uint a0 = 0x67452301, b0 = 0xEFCDAB89, c0 = 0x98BADCFE, d0 = 0x10325476;
+        var aa = a;
+        var bb = b;
+        var cc = c;
+        var dd = d;
 
-        for (var offset = 0; offset < totalLength; offset += 64)
+        for (var i = 0; i < 64; i++)
         {
-            var m = new uint[16];
-            for (var j = 0; j < 16; j++)
+            uint f;
+            int g;
+            if (i < 16)
             {
-                var p = offset + j * 4;
-                m[j] = (uint)(buffer[p] | (buffer[p + 1] << 8) | (buffer[p + 2] << 16) | (buffer[p + 3] << 24));
+                f = (bb & cc) | (~bb & dd);
+                g = i;
+            }
+            else if (i < 32)
+            {
+                f = (dd & bb) | (~dd & cc);
+                g = (5 * i + 1) % 16;
+            }
+            else if (i < 48)
+            {
+                f = bb ^ cc ^ dd;
+                g = (3 * i + 5) % 16;
+            }
+            else
+            {
+                f = cc ^ (bb | ~dd);
+                g = (7 * i) % 16;
             }
 
-            uint a = a0, b = b0, c = c0, d = d0;
-            for (var i = 0; i < 64; i++)
-            {
-                uint f;
-                int g;
-                if (i < 16)
-                {
-                    f = (b & c) | (~b & d);
-                    g = i;
-                }
-                else if (i < 32)
-                {
-                    f = (d & b) | (~d & c);
-                    g = (5 * i + 1) % 16;
-                }
-                else if (i < 48)
-                {
-                    f = b ^ c ^ d;
-                    g = (3 * i + 5) % 16;
-                }
-                else
-                {
-                    f = c ^ (b | ~d);
-                    g = (7 * i) % 16;
-                }
-
-                f = f + a + K[i] + m[g];
-                a = d;
-                d = c;
-                c = b;
-                b = b + RotateLeft(f, S[i]);
-            }
-
-            a0 += a;
-            b0 += b;
-            c0 += c;
-            d0 += d;
+            f = f + aa + K[i] + m[g];
+            aa = dd;
+            dd = cc;
+            cc = bb;
+            bb = bb + RotateLeft(f, S[i]);
         }
 
-        var hash = new byte[16];
-        WriteLittleEndian(hash, 0, a0);
-        WriteLittleEndian(hash, 4, b0);
-        WriteLittleEndian(hash, 8, c0);
-        WriteLittleEndian(hash, 12, d0);
-        return hash;
+        a += aa;
+        b += bb;
+        c += cc;
+        d += dd;
     }
 
     private static void WriteLittleEndian(byte[] buffer, int offset, uint value)
@@ -116,5 +107,92 @@ internal static class ManagedMd5
     private static uint RotateLeft(uint value, int count)
     {
         return (value << count) | (value >> (32 - count));
+    }
+
+    /// <summary>
+    /// MD5 computed incrementally so large inputs can be fed in chunks with the
+    /// UI thread yielding in between: Blazor WebAssembly is single-threaded, so
+    /// one long synchronous hash would freeze rendering for hundreds of
+    /// milliseconds on big files.
+    /// </summary>
+    internal sealed class IncrementalMd5
+    {
+        private uint _a = 0x67452301;
+        private uint _b = 0xEFCDAB89;
+        private uint _c = 0x98BADCFE;
+        private uint _d = 0x10325476;
+
+        // Bytes of the current message not yet processed into a full block.
+        private readonly byte[] _pending = new byte[63];
+        private int _pendingLength;
+        private long _totalBytes;
+
+        public void Append(ReadOnlySpan<byte> data)
+        {
+            _totalBytes += data.Length;
+            var offset = 0;
+
+            if (_pendingLength > 0)
+            {
+                var take = Math.Min(64 - _pendingLength, data.Length);
+                data.Slice(0, take).CopyTo(_pending.AsSpan(_pendingLength));
+                _pendingLength += take;
+                offset = take;
+
+                if (_pendingLength < 64)
+                {
+                    return;
+                }
+
+                ProcessBlock(_pending, 0, ref _a, ref _b, ref _c, ref _d);
+                _pendingLength = 0;
+            }
+
+            var wholeBlocks = (data.Length - offset) / 64;
+            for (var i = 0; i < wholeBlocks; i++)
+            {
+                ProcessBlock(data, offset, ref _a, ref _b, ref _c, ref _d);
+                offset += 64;
+            }
+
+            var remainder = data.Length - offset;
+            if (remainder > 0)
+            {
+                data.Slice(offset, remainder).CopyTo(_pending);
+                _pendingLength = remainder;
+            }
+        }
+
+        public byte[] FinalizeHash()
+        {
+            // Pad: 0x80, then zeros so length ≡ 56 (mod 64), then 8-byte LE bit count.
+            var bitLength = _totalBytes * 8;
+            var padLength = (55 - _pendingLength % 64 + 64) % 64;
+            var totalLength = _pendingLength + 1 + padLength + 8;
+
+            var buffer = new byte[totalLength];
+            Array.Copy(_pending, buffer, _pendingLength);
+            buffer[_pendingLength] = 0x80;
+            for (var i = 0; i < 8; i++)
+            {
+                buffer[totalLength - 8 + i] = (byte)(bitLength >> (8 * i));
+            }
+
+            var a = _a;
+            var b = _b;
+            var c = _c;
+            var d = _d;
+            for (var blockOffset = 0; blockOffset < totalLength; blockOffset += 64)
+            {
+                ProcessBlock(buffer, blockOffset, ref a, ref b, ref c, ref d);
+            }
+
+            var hash = new byte[16];
+            WriteLittleEndian(hash, 0, a);
+            WriteLittleEndian(hash, 4, b);
+            WriteLittleEndian(hash, 8, c);
+            WriteLittleEndian(hash, 12, d);
+            return hash;
+        }
     }
 }

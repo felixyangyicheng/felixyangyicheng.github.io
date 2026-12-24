@@ -175,7 +175,7 @@ Retrouvez-moi sur :
 - `Home.razor`: `new HttpClient()` 每渲染泄漏 → `using var` + `ReadToEndAsync`
 - `Program.cs`: ApexCharts `Debug=true` → `#if DEBUG` 条件编译
 - `index.html`: 移除以 `<script>` 错误加载的 `place_flags.json` 和 `races_chien.json`
-- `bootstrap.min.css`: 移除 449KB 生产环境不应存在的 `.map` 引用
+- `bootstrap.min.css` / `animate.min.css`: 移除（全站仅少量 `btn*`/`table`/`card` 类在用，已由 `app.css` 的 Bootstrap-lite 段落替代，省 ~230KB）
 - `dog_breeds.json`: 移除未使用的 53KB 文件
 
 **🎨 UI / 无障碍**
@@ -186,7 +186,7 @@ Retrouvez-moi sur :
 
 **📦 依赖管理**
 - 移除未使用包: `BootstrapBlazor.WebAPI`, `JiuLing.CommonLibs`, `Tewr.Blazor.FileReader`, `Microsoft.Extensions.Caching.Memory`, `Microsoft.Extensions.Hosting`
-- `ToolBelt.Web.CssClassInlineBuilder` / `CodeBeam.MudBlazor.Extensions` 添加回（实际被使用）
+- `ToolBelt.Web.CssClassInlineBuilder` 保留（SpeechSynthesisUseCase 使用）；`CodeBeam.MudBlazor.Extensions` 经全库检索无引用，已再次移除
 
 **📝 命名修正**
 - `utterancet` → `utterance`（SpeechSynthesisUseCase 中 10 处）

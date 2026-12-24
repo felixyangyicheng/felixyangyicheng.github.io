@@ -8,7 +8,6 @@
     <base href="/" />
     <meta name="description" content="Petits outils et jeux écrits en Blazor WebAssembly : quiz de drapeaux, quiz de races de chiens, transfert de fichiers, documentation…" />
     <meta name="theme-color" content="#122A46" />
-    <link rel="stylesheet" href="css/bootstrap/bootstrap.min.css" />
     <link rel="icon" type="image/png" href="img/icon-512.png" />
     <link href="manifest.json" rel="manifest" />
     <link rel="apple-touch-icon" sizes="512x512" href="img/icon-512.png" />
@@ -21,7 +20,6 @@
 
     <link href="_content/Heron.MudCalendar/Heron.MudCalendar.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="css/app.css" />
-    <link rel="stylesheet" href="css/animate.min.css" />
     <link href="_content/Toolbelt.Blazor.PWA.Updater/Toolbelt.Blazor.PWA.Updater.bundle.scp.css"
           rel="stylesheet" />
 
@@ -48,8 +46,9 @@
 
 
     <script type="module" src="_content/Heron.MudCalendar/Heron.MudCalendar.min.js"></script>
-    <script src="_content/Blazor-ApexCharts/js/apexcharts.esm.js"></script>
-    <script src="_content/Blazor-ApexCharts/js/blazor-apexcharts.js?ver=1"></script>
+    @* ApexCharts JS is imported on demand by the Blazor-ApexCharts component itself
+       (it dynamically imports _content/Blazor-ApexCharts/js/blazor-apexcharts.js),
+       so the ~1.4 MB apexcharts.full.min.js is only downloaded when a chart renders. *@
     <script src="pushNotifications.js"></script>
     <script src="/js/scroll.js"></script>
     <script src="js/file-transfer.js"></script>

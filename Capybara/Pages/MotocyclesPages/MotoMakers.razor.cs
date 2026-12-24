@@ -1,4 +1,4 @@
-﻿
+
 namespace Capybara.Pages.MotocyclesPages;
 
 public partial class MotoMakers
@@ -102,8 +102,7 @@ public partial class MotoMakers
         {
             MakersView= MakersResponse.Results.ToList();
         }
-        await InvokeAsync(StateHasChanged);
-
+        // The first render happens automatically once this lifecycle method completes.
         await base.OnInitializedAsync();
     }
     /// <summary>
@@ -126,8 +125,7 @@ public partial class MotoMakers
             int makerId= tableRowClickEventArgs.Item?.MakeID ?? throw new NullReferenceException($"{nameof(tableRowClickEventArgs.Item.MakeName)} is null");
             await FindModel(makerId);
         }
-        await InvokeAsync(StateHasChanged);
-
+        // Event handler: Blazor re-renders automatically when it completes.
     }
 
     /// <summary>

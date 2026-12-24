@@ -1,4 +1,4 @@
-﻿namespace Capybara.Components.Lists;
+namespace Capybara.Components.Lists;
 using Microsoft.AspNetCore.Components;
 public partial class GenericList<T> where T : class
 {
@@ -154,8 +154,9 @@ public partial class GenericList<T> where T : class
     {
         if (Items.Contains(item))
         {
+            // No explicit StateHasChanged: the renderer re-renders automatically
+            // once this event-handler chain completes.
             await SelectedItemChanged.InvokeAsync(item);
-            StateHasChanged();
         }
     }
     #endregion methods

@@ -8,6 +8,10 @@ self.addEventListener('fetch', event => event.respondWith(onFetch(event)));
 
 const cacheNamePrefix = 'offline-cache-';
 const cacheName = `${cacheNamePrefix}${self.assetsManifest.version}`;
+// Runtime cache: stores successfully fetched responses that are NOT part of the
+// fingerprinted manifest (e.g. README/docs pulled from raw.githubusercontent.com,
+// or same-origin JSON), so repeat visits do not hit the network again.
+const runtimeCacheName = `${cacheNamePrefix}runtime-${self.assetsManifest.version}`;
 const offlineAssetsInclude = [ /\.dll$/, /\.pdb$/, /\.wasm/, /\.html/, /\.js$/, /\.json$/, /\.css$/, /\.woff$/, /\.png$/, /\.jpe?g$/, /\.gif$/, /\.ico$/, /\.blat$/, /\.dat$/ ];
 const offlineAssetsExclude = [ /^service-worker\.js$/ ];
 
@@ -33,18 +37,41 @@ async function onActivate(event) {
 }
 
 async function onFetch(event) {
-    let cachedResponse = null;
-    if (event.request.method === 'GET') {
-        // For all navigation requests, try to serve index.html from cache
-        // If you need some URLs to be server-rendered, edit the following check to exclude those URLs
-        const shouldServeIndexHtml = event.request.mode === 'navigate';
-
-        const request = shouldServeIndexHtml ? 'index.html' : event.request;
-        const cache = await caches.open(cacheName);
-        cachedResponse = await cache.match(request);
+    if (event.request.method !== 'GET') {
+        return fetch(event.request);
     }
 
-    return cachedResponse || fetch(event.request);
+    // For all navigation requests, try to serve index.html from cache
+    // If you need some URLs to be server-rendered, edit the following check to exclude those URLs
+    const shouldServeIndexHtml = event.request.mode === 'navigate';
+    const request = shouldServeIndexHtml ? 'index.html' : event.request;
+
+    // 1) Fingerprinted manifest assets first (same URLs, new content = new cache).
+    const cache = await caches.open(cacheName);
+    const cachedResponse = await cache.match(request);
+    if (cachedResponse) {
+        return cachedResponse;
+    }
+
+    // 2) Runtime cache for everything else fetched successfully (cross-origin
+    //    README/docs, etc.). Navigation requests are not stored here: they all
+    //    resolve to index.html, which the manifest cache already covers.
+    if (!shouldServeIndexHtml) {
+        const runtimeCache = await caches.open(runtimeCacheName);
+        const runtimeCached = await runtimeCache.match(event.request);
+        if (runtimeCached) {
+            return runtimeCached;
+        }
+    }
+
+    const response = await fetch(event.request);
+
+    if (!shouldServeIndexHtml && response.ok && response.type !== 'opaque') {
+        const runtimeCache = await caches.open(runtimeCacheName);
+        runtimeCache.put(event.request, response.clone()).catch(() => { /* quota */ });
+    }
+
+    return response;
 }
 
 self.addEventListener('push', event => {

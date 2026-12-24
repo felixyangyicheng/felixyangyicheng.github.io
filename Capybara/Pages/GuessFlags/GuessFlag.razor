@@ -1,4 +1,4 @@
-﻿@page "/guessflag"
+@page "/guessflag"
 <PageTitle>Guess the Flag</PageTitle>
 @inject HttpClient _httpClient
 @inject IJSRuntime JSRuntime
@@ -100,20 +100,12 @@
         {
             <MudItem xs="12" md="6">
 
-                @if (rnd.Next(regionAndFlags.Count()) % 2 == 0 && RegionToGuess.Official.Count > 0)
+                @* Le drapeau est choisi une fois par manche (StartNextRound →
+                   PickFlagImage → CurrentFlagImage). Appeler rnd.Next() pendant le
+                   rendu faisait changer l'image aléatoirement à chaque re-rendu. *@
+                @if (!string.IsNullOrEmpty(CurrentFlagImage))
                 {
-
-                    <MudImage Width="150" src="@RegionToGuess.Official[0]" />
-                }
-                else if (RegionToGuess.Proposed.Count > 0)
-                {
-
-                    <MudImage Width="150" src="@RegionToGuess.Proposed[0]" />
-                }
-                else
-                {
-                    <MudImage Width="150" src="@RegionToGuess.Official[0]" />
-
+                    <MudImage Width="150" src="@CurrentFlagImage" />
                 }
                 <IndividualLetterComboInput OnHintAsked="UseHint" OnWordOk="NextFlag" HintAvaiable="@(Points>0)" StringInit="@RegionToGuess.Region"></IndividualLetterComboInput>
                 <h3>Correct/Total: @(Points / 10)/10</h3>
@@ -128,7 +120,7 @@
 
                     @foreach (var i in FlagsViewed)
                     {
-                        <MudGrid>
+                        <MudGrid @key="i.Order">
                             <MudItem xs="8">
 
                                 @if (i.Proposed.Count > 0)

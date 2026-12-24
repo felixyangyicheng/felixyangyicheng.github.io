@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+
 namespace Capybara.Startup;
 
 /// <summary>
@@ -6,10 +8,18 @@ namespace Capybara.Startup;
 /// </summary>
 public static class HttpStartup
 {
-    public static void AddHttpStartup(this WebAssemblyHostBuilder builder)
+    public static void AddHttpStartup(this WebAssemblyHostBuilder builder) =>
+        builder.Services.AddHttpServices(builder.HostEnvironment, builder.Configuration);
+
+    /// <summary>
+    /// IServiceCollection overload. Also used by the pre-rendering server:
+    /// BlazorWasmPreRendering.Build calls the static ConfigureServices() in
+    /// Program.cs when it pre-renders the app at publish time.
+    /// </summary>
+    public static void AddHttpServices(this IServiceCollection services, IWebAssemblyHostEnvironment hostEnvironment, IConfiguration configuration)
     {
         // Same-origin HttpClient (BaseAddress points at the deployed site itself).
-        builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
+        services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(hostEnvironment.BaseAddress) });
 
         // Push-notification API client. The config key differs between environments;
         // consumers resolve this named client instead of rebuilding URLs themselves.
@@ -18,9 +28,9 @@ public static class HttpStartup
 #else
         const string notificationApiConfigKey = "notification.push.srv";
 #endif
-        builder.Services.AddHttpClient("notification.push.srv", client =>
+        services.AddHttpClient("notification.push.srv", client =>
         {
-            client.BaseAddress = new Uri(builder.Configuration.GetRequiredValue(notificationApiConfigKey));
+            client.BaseAddress = new Uri(configuration.GetRequiredValue(notificationApiConfigKey));
         });
     }
 }

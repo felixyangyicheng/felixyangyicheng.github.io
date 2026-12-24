@@ -20,6 +20,7 @@ namespace Capybara.Pages.FileTransfer
 
         private readonly SemaphoreSlim _fileQueueSlim = new(1, 3); // used to be 1,1 
         private readonly ConcurrentQueue<FileTransferInfo> _fileQueue = new ConcurrentQueue<FileTransferInfo>();
+        private int _lastRenderedPercent = -1;
 
         protected ElementReference UploadElement { get; set; }
         protected InputFile? inputFile { get; set; }
@@ -176,13 +177,20 @@ namespace Capybara.Pages.FileTransfer
                 Buffer.BlockCopy(buffer, 0, finalBuffer, totalCount, count);
                 totalCount += count;
                 file.UploadProgress = (int)(totalCount * 100.0 / stream.Length);
-                StateHasChanged();
+                // Throttle: one render per whole percent instead of one per 512 KB read.
+                if ((int)file.UploadProgress != _lastRenderedPercent)
+                {
+                    _lastRenderedPercent = (int)file.UploadProgress;
+                    StateHasChanged();
+                }
             }
 
-            file.FileContext = buffer;
-            file.FileSize = buffer.Length;
+            // BUGFIX: `buffer` is the 512 KB read buffer (last chunk only);
+            // `finalBuffer` holds the whole file.
+            file.FileContext = finalBuffer;
+            file.FileSize = finalBuffer.Length;
             var hashService = HashServiceFactory.Create(HashTypeEnum.SHA1);
-            file.SHA1 = await hashService.ComputeHashAsync(buffer, false);
+            file.SHA1 = await hashService.ComputeHashAsync(finalBuffer, false);
             _files.Add(file);
             StateHasChanged();
 
@@ -273,30 +281,6 @@ namespace Capybara.Pages.FileTransfer
             }
             await InvokeAsync(StateHasChanged);
         }
-		private async Task StartSendFileQueueAsync()
-		{
-			var tasks = new List<Task>();
-
-			while (!_isClosePage)
-			{
-				while (_fileQueue.TryDequeue(out var file))
-				{
-					// Limit the number of concurrent uploads using SemaphoreSlim
-					await _fileQueueSlim.WaitAsync();
-
-					tasks.Add(SendFileAsync(file));
-				}
-
-				if (tasks.Count > 0)
-				{
-					// Wait for all tasks to complete before dequeuing more files
-					await Task.WhenAll(tasks);
-					tasks.Clear();
-				}
-
-				await Task.Delay(2); // Give time for additional files to be added
-			}
-		}
 		private async Task SendFileAsync(FileTransferInfo file)
 		{
 			try
@@ -338,6 +322,7 @@ namespace Capybara.Pages.FileTransfer
 		private async Task SendFileWithSignalRAsync(FileTransferInfo file)
 		{
 			int totalBytesSent = 0;
+			int lastRenderedPercent = -1;
 
 			for (int offset = 0; offset < file.FileContext.Length; offset += _chunkSize)
 			{
@@ -352,7 +337,13 @@ namespace Capybara.Pages.FileTransfer
 				totalBytesSent += chunkToSend;
 				file.TransferProgress = (double)totalBytesSent / file.FileContext.Length * 100;
 
-				await InvokeAsync(StateHasChanged);
+				// Throttle: one render per whole percent instead of one per 16 KB chunk.
+				int percent = (int)file.TransferProgress;
+				if (percent != lastRenderedPercent)
+				{
+					lastRenderedPercent = percent;
+					await InvokeAsync(StateHasChanged);
+				}
 				await Task.Delay(10); // Optional delay to control pacing
 			}
 
@@ -365,70 +356,27 @@ namespace Capybara.Pages.FileTransfer
                 while (_fileQueue.TryDequeue(out var file))
                 {
                     await _fileQueueSlim.WaitAsync();
-			
-
-					_files.First(x => x.FileName == file.FileName).State = FileTransferStateEnum.Sending;
-                    FileMetadata fileMetadata = file as FileMetadata;
-                    if (_connectionType == ConnectionTypeEnum.WebRTC)
-                    {
-                        try
-                        {
-                            await JSRuntime.InvokeVoidAsync("sendFileInfo", JsonSerializer.Serialize(fileMetadata));
-                            await JSRuntime.InvokeVoidAsync("sendFile", file.FileContext);
-                        }
-                        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-                        {
-                            System.Console.WriteLine($"[FileTransferSender] queue sendFile failed: {ex.Message}");
-                            throw;
-                        }
-                    }
-                    else if (_connectionType == ConnectionTypeEnum.ServiceRelay)
-                    {
-                        await _hub.InvokeAsync("SendFileInfo", JsonSerializer.Serialize(fileMetadata));
-                        await SendFileWithSignalRAsync();
-                    }
-                    await InvokeAsync(StateHasChanged);
-                    await Task.Delay(1);
-
-                
+                    // Single implementation: SendFileAsync handles state transitions,
+                    // WebRTC/SignalR routing and the semaphore release (finally block).
+                    await SendFileAsync(file);
                 }
                 await Task.Delay(2);
-
             }
         }
 
         private int _chunkSize = 16384;
-        private async Task SendFileWithSignalRAsync()
-        {
-            var file = _files.First(x => x.State == FileTransferStateEnum.Sending);
-            int totalBytesSent = 0;
-
-            for (int offset = 0; offset < file.FileContext.Length; offset += _chunkSize)
-            {
-                int remainingBytes = file.FileContext.Length - offset;
-                int chunkToSend = Math.Min(_chunkSize, remainingBytes);
-                byte[] chunk = new byte[chunkToSend];
-                Array.Copy(file.FileContext, offset, chunk, 0, chunkToSend);
-
-                await _hub.InvokeAsync("SendFile", chunk);
-
-                totalBytesSent += chunkToSend;
-                file.TransferProgress = (double)totalBytesSent / file.FileContext.Length * 100; ;
-
-                await InvokeAsync(StateHasChanged);
-                await Task.Delay(10);
-            }
-            await _hub.InvokeAsync("SendFileSent");
-            file.State = FileTransferStateEnum.Sent;
-            _fileQueueSlim.Release();
-        }
 
         [JSInvokable]
         public async Task FileSending(int length)
         {
             var file = _files.First(x => x.State == FileTransferStateEnum.Sending);
             file.TransferProgress = (double)(file.FileSize - length) / file.FileSize * 100;
-            await InvokeAsync(StateHasChanged);
+            // Throttle: only re-render when the whole-percent value changes.
+            if ((int)file.TransferProgress != _lastRenderedPercent)
+            {
+                _lastRenderedPercent = (int)file.TransferProgress;
+                await InvokeAsync(StateHasChanged);
+            }
         }
 
         [JSInvokable]

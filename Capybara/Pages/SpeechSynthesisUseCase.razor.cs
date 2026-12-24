@@ -72,7 +72,7 @@ namespace Capybara.Pages
         private async Task ClearAllText()
         {
             this.Text = string.Empty;
-            await InvokeAsync(StateHasChanged);
+            // Event handler: Blazor re-renders automatically when it completes.
         }
         void OnInputText(ChangeEventArgs args)
         {

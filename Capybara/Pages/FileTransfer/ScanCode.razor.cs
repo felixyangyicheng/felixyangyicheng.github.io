@@ -33,7 +33,8 @@ namespace Capybara.Pages.FileTransfer
         private Task OnError(string message)
         {
             this.message = message;
-            StateHasChanged();
+            // Callback invoked from the scanner's event chain: Blazor re-renders
+            // automatically once the handler completes (same as ScanResult below).
             return Task.CompletedTask;
         }
 
@@ -101,7 +102,7 @@ namespace Capybara.Pages.FileTransfer
         private Task OnResult(string message)
         {
             this.Result = message;
-            StateHasChanged();
+            // See OnError: automatic re-render after the callback completes.
             return Task.CompletedTask;
         }
 

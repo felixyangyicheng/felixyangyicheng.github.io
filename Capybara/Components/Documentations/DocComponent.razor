@@ -1,7 +1,7 @@
 @page "/tutos/{TypeName}/{MarkDownName}"
 <PageTitle>Documentation</PageTitle>
 @inject IConfiguration _configuration
-@inject HttpClient Http
+@inject MarkdownCacheService MarkdownCache
 
 <MudContainer>
     @if (Loading)
@@ -10,7 +10,16 @@
         <Pulse />
     }
     <div style="width: 100%; height: 70vh;">
-        <div style="height: 100%; overflow-y: auto;">@((MarkupString)MarkdownRenderer.ToHtml(MarkdownString))</div>
+        <div style="height: 100%; overflow-y: auto;">
+            @if (!string.IsNullOrEmpty(ErrorMessage))
+            {
+                <MudAlert Severity="Severity.Warning">@ErrorMessage</MudAlert>
+            }
+            else
+            {
+                @((MarkupString)HtmlString)
+            }
+        </div>
     </div>
 </MudContainer>
 
@@ -19,20 +28,32 @@
     public string? MarkDownName { get; set; } = "";
     [Parameter]
     public string? TypeName { get; set; } = "";
-    private string? MarkdownString { get; set; } = "### README.md";
+    private string HtmlString { get; set; } = "";
+    private string? ErrorMessage { get; set; }
     private bool Loading { get; set; }
     protected override async Task OnParametersSetAsync()
     {
-        Loading = true;
-        try
+        // Le HTML rendu est mis en cache par URL (MarkdownCacheService) :
+        // plus de re-téléchargement ni re-analyse Markdig à chaque navigation.
+        if (!string.IsNullOrEmpty(TypeName) && !string.IsNullOrEmpty(MarkDownName))
         {
-            var url = $"{_configuration["raw.githubusercontent.master"]}/{TypeName}/{MarkDownName}.md";
-            var content = await Http.GetStringAsync(url);
-            MarkdownString = content;
-        }
-        finally
-        {
-            Loading = false;
+            Loading = true;
+            ErrorMessage = null;
+            try
+            {
+                var url = $"{_configuration["raw.githubusercontent.master"]}/{TypeName}/{MarkDownName}.md";
+                HtmlString = await MarkdownCache.GetHtmlAsync(url);
+            }
+            catch (HttpRequestException ex)
+            {
+                // Un document manquant (404) ne doit pas faire planter la page :
+                // on affiche un message au lieu d'une exception non gérée.
+                ErrorMessage = $"Document introuvable : {TypeName}/{MarkDownName} ({ex.Message}).";
+            }
+            finally
+            {
+                Loading = false;
+            }
         }
     }
 }

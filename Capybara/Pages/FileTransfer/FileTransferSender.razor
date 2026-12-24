@@ -123,17 +123,19 @@
 
                             </tr>
                         </thead>
-                        <tbody style="overflow-y:scroll">
-                            @foreach (var i in _files)
-                            {
-                                <tr>    
+                            <tbody style="overflow-y:scroll">
+                                @{ var fileRowIndex = 0; }
+                                @foreach (var i in _files)
+                                {
+                                    var rowIndex = fileRowIndex++;
+                                    <tr @key="rowIndex">
                                         <td>@(i.FileName)</td>
                                         <td>@($" " + i.UploadProgress + "%")</td>
                                         <td>@($" " + i.TransferProgress + "%")</td>
                                         
                                 </tr>
-                            }
-                        </tbody>
+                                }
+                            </tbody>
                     </table>
                 </MudItem>
             </MudGrid>
@@ -151,9 +153,11 @@
                     </MudItem>
 
 
+                    var fileBlockIndex = 0;
                     foreach (var file in _files)
                     {
-                        <MudItem xs="12" sm="12" md="12">
+                        var blockIndex = fileBlockIndex++;
+                        <MudItem xs="12" sm="12" md="12" @key="blockIndex">
                             <div class="d-flex align-center justify-space-between">
                                 <MudText Typo="Typo.overline" Class="mt-1">@file.FileName</MudText>
                                     @switch (file.State)

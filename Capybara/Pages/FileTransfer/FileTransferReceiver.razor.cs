@@ -148,12 +148,19 @@ namespace Capybara.Pages.FileTransfer
             await OnFileReceived();
         }
 
+        private int _lastRenderedPercent = -1;
+
         private async Task OnFileReceivingAsync(byte[] buffer)
         {
             var file = _files.First(x => x.State == FileTransferStateEnum.Sending);
             file.FileContext = buffer;
             file.TransferProgress = (double)file.FileContext.Length / file.FileSize * 100;
-            await InvokeAsync(StateHasChanged);
+            // Throttle: one render per whole percent instead of one per received chunk.
+            if ((int)file.TransferProgress != _lastRenderedPercent)
+            {
+                _lastRenderedPercent = (int)file.TransferProgress;
+                await InvokeAsync(StateHasChanged);
+            }
         }
 
         private async Task OnFileReceived()
