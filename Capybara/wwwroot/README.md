@@ -53,69 +53,50 @@ Les fichiers de workflows sont situés dans :
 .github/workflows/
 ```
 
-### ⚙️ Workflows présents
+### ⚙️ Workflow utilisé
 
-#### 1. **GitHub Pages Deployment**
+#### 1. **build and test and deploy**
 
-* **Nom du fichier** : `.github/workflows/pages.yml`
+* **Nom du fichier** : `.github/workflows/dotnet.yml`
 * **Branches concernées** : `master`
 * **Déclencheurs** :
 
   * `push` sur la branche `master`
+  * `pull_request` vers `master` (build + tests, sans déploiement)
   * `workflow_dispatch` (lancement manuel)
-* **But** : Compiler le site statique (Blazor WebAssembly ou autre générateur) et le publier automatiquement sur GitHub Pages.
+  * planification hebdomadaire (`schedule`) pour vérifier les vulnérabilités NuGet
+* **But** : Compiler l’application Blazor WebAssembly (AOT), exécuter les tests, publier le site et le déployer sur GitHub Pages.
 
 #### 🔧 Étapes principales du workflow
 
-1. **Checkout du code source**
+1. Installation du SDK .NET 11 (`actions/setup-dotnet@v4`) et du workload `wasm-tools`
+2. Génération du menu de navigation (`Capybara/Scripts/nav-gene.ps1`)
+3. Restauration + analyse des paquets NuGet (vulnérables / obsolètes / dépréciés)
+4. `dotnet build` puis `dotnet test` en configuration Release
+5. `dotnet publish` (publication AOT avec trimming) et réécriture du `<base href>` (`SteveSandersonMS/ghaction-rewrite-base-href`)
+6. Upload de l’artefact (`actions/upload-pages-artifact@v3`) puis déploiement (`actions/deploy-pages@v4`)
 
-   ```yaml
-   uses: actions/checkout@v4
-   ```
-
-2. **Configuration de GitHub Pages**
-
-   ```yaml
-   uses: actions/configure-pages@v5
-   ```
-
-3. **Construction du site** (ex. Blazor ou Jekyll)
-
-   ```yaml
-   uses: actions/jekyll-build-pages@v1
-   ```
-
-4. **Upload de l’artefact**
-
-   ```yaml
-   uses: actions/upload-pages-artifact@v3
-   ```
-
-5. **Déploiement final sur GitHub Pages**
-
-   ```yaml
-   uses: actions/deploy-pages@v4
-   ```
+> Le site est en mode de déploiement « workflow » : c’est l’artefact publié qui sert de contenu, la branche `gh-pages` n’est plus utilisée par GitHub Pages.
 
 ### 🧪 Scripts personnalisés
 
-Le projet utilise également un script PowerShell pour générer dynamiquement le menu de navigation :
+Un script PowerShell génère dynamiquement le menu de navigation (`wwwroot/docs/nav-structure.json`) :
 
 ```bash
-./nav-gene.ps1
+./Capybara/Scripts/nav-gene.ps1
 ```
 
 Ce script est exécuté automatiquement durant la phase de build.
 
 ### 📦 Actions GitHub externes utilisées
 
-| Action                          | Rôle                          | Version |
-| ------------------------------- | ----------------------------- | ------- |
-| `actions/checkout`              | Récupère le code source       | `v4`    |
-| `actions/configure-pages`       | Prépare l’environnement Pages | `v5`    |
-| `actions/jekyll-build-pages`    | Compile le site (si Jekyll)   | `v1`    |
-| `actions/upload-pages-artifact` | Archive le site compilé       | `v3`    |
-| `actions/deploy-pages`          | Déploie sur GitHub Pages      | `v4`    |
+| Action                                   | Rôle                                     | Version  |
+| ---------------------------------------- | ---------------------------------------- | -------- |
+| `actions/checkout`                       | Récupère le code source                  | `v4`     |
+| `actions/setup-dotnet`                   | Installe le SDK .NET 11                  | `v4`     |
+| `SteveSandersonMS/ghaction-rewrite-base-href` | Réécrit le `<base href>` de l’index  | `v1.1.0` |
+| `actions/upload-pages-artifact`          | Archive le site compilé                  | `v3`     |
+| `actions/deploy-pages`                   | Déploie sur GitHub Pages                 | `v4`     |
 
 ---
 
