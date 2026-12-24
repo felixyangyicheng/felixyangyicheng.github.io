@@ -1,56 +1,45 @@
-using Microsoft.JSInterop;
+using System.Security.Cryptography;
+using System.Text;
+using Capybara.Models.Enums;
 
 namespace Capybara.HashCheckService;
 
 /// <summary>
-/// Computes hashes by invoking the crypto-js helpers exposed on window
-/// (see wwwroot/js/crypto-js-inner.js). Replaces the former per-algorithm
-/// HashServiceMD5/HashServiceSHA1/HashServiceSHA256 classes, which differed
-/// only in the JS function names they called.
+/// Computes hashes with the .NET BCL (System.Security.Cryptography).
+/// SHA-1/SHA-256 are WebCrypto-backed on the browser; MD5 is not supported
+/// there at all (MD5.* is [UnsupportedOSPlatform("browser")]), so it uses the
+/// small managed implementation. Previously this round-tripped through JS
+/// interop into crypto-js (216 KB of wwwroot JS) for all algorithms.
 /// </summary>
 public class HashService : IHashService
 {
-    private readonly IJSRuntime _jSRuntime;
-    private readonly string _textFunction;
-    private readonly string _fileFunction;
+    private readonly HashTypeEnum _hashType;
 
-    public HashService(IJSRuntime jSRuntime, HashTypeEnum hashType)
+    public HashService(HashTypeEnum hashType)
     {
-        _jSRuntime = jSRuntime;
-        (_textFunction, _fileFunction) = hashType switch
+        _hashType = hashType;
+    }
+
+    public Task<string> ComputeHashAsync(string text, bool isToUpper)
+    {
+        return Task.FromResult(Compute(Encoding.UTF8.GetBytes(text)).ToUpperOrLower(isToUpper));
+    }
+
+    public Task<string> ComputeHashAsync(byte[] buffer, bool isToUpper)
+    {
+        return Task.FromResult(Compute(buffer).ToUpperOrLower(isToUpper));
+    }
+
+    private string Compute(byte[] data)
+    {
+        HashTypeEnum hashType = _hashType;
+        byte[] hash = hashType switch
         {
-            HashTypeEnum.MD5 => ("GetTextMD5", "GetFileMD5"),
-            HashTypeEnum.SHA1 => ("GetTextSHA1", "GetFileSHA1"),
-            HashTypeEnum.SHA256 => ("GetTextSHA256", "GetFileSHA256"),
+            HashTypeEnum.MD5 => ManagedMd5.HashData(data),
+            HashTypeEnum.SHA1 => SHA1.HashData(data),
+            HashTypeEnum.SHA256 => SHA256.HashData(data),
             _ => throw new ArgumentOutOfRangeException(nameof(hashType), hashType, "无效的哈希类型"),
         };
-    }
-
-    public async Task<string> ComputeHashAsync(string text, bool isToUpper)
-    {
-        try
-        {
-            var value = await _jSRuntime.InvokeAsync<string>(_textFunction, text);
-            return value.ToUpperOrLower(isToUpper);
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            Console.Error.WriteLine($"[HashService] {_textFunction} failed: {ex.Message}");
-            return string.Empty;
-        }
-    }
-
-    public async Task<string> ComputeHashAsync(byte[] buffer, bool isToUpper)
-    {
-        try
-        {
-            var value = await _jSRuntime.InvokeAsync<string>(_fileFunction, buffer);
-            return value.ToUpperOrLower(isToUpper);
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            Console.Error.WriteLine($"[HashService] {_fileFunction} failed: {ex.Message}");
-            return string.Empty;
-        }
+        return Convert.ToHexString(hash).ToLowerInvariant();
     }
 }
