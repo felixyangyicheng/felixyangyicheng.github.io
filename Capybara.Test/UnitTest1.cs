@@ -1,4 +1,4 @@
-namespace Capypara.Test
+namespace Capybara.Test
 {
     public class Tests
     {
