@@ -1,69 +1,44 @@
-﻿.navbar-toggler {
-    background-color: rgba(255, 255, 255, 0.1);
+/* En-tête du tiroir de navigation, façon appli moderne : avatar + nom + accroche. */
+.cdl-nav-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem 1rem 0.75rem;
 }
 
-.top-row {
-    height: 3.5rem;
-    background-color: rgba(0,0,0,0.4);
+.cdl-nav-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    flex: none;
+    background: linear-gradient(135deg, #12467E 0%, #219EBC 100%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 10px rgba(18, 70, 126, 0.25);
 }
 
-.navbar-brand {
-    font-size: 1.1rem;
+.cdl-nav-title {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 }
 
-.oi {
-    width: 2rem;
-    font-size: 1.1rem;
-    vertical-align: text-top;
-    top: -2px;
+.cdl-nav-name {
+    letter-spacing: 0.02em;
 }
 
-.nav-item {
-    font-size: 0.9rem;
-    padding-bottom: 0.5rem;
+/* Surbrillance du lien actif : pastille colorée, comme une question validée. */
+::deep .mud-nav-link.active {
+    background: rgba(18, 70, 126, 0.10);
+    border-right: 3px solid var(--mud-palette-primary);
 }
 
-    .nav-item:first-of-type {
-        padding-top: 1rem;
+::deep .mud-nav-link {
+    border-radius: 8px;
+    margin: 1px 8px;
+}
+
+    ::deep .mud-nav-link.active .mud-nav-link-text {
+        font-weight: 600;
     }
-
-    .nav-item:last-of-type {
-        padding-bottom: 1rem;
-    }
-
-    .nav-item ::deep a {
-        color: #d7d7d7;
-        border-radius: 4px;
-        height: 3rem;
-        display: flex;
-        align-items: center;
-        line-height: 3rem;
-    }
-
-.nav-item ::deep a.active {
-    background-color: rgba(255,255,255,0.25);
-    color: white;
-}
-
-.nav-item ::deep a:hover {
-    background-color: rgba(255,255,255,0.1);
-    color: white;
-}
-
-@media (min-width: 641px) {
-    .navbar-toggler {
-        display: none;
-    }
-
-    .collapse {
-        /* Never collapse the sidebar for wide screens */
-        display: block;
-    }
-    
-    .nav-scrollable {
-        /* Allow sidebar to scroll for tall menus */
-        height: calc(100vh - 3.5rem);
-        overflow-y: auto;
-    }
-}
-

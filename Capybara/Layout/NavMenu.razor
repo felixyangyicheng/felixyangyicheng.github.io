@@ -1,37 +1,41 @@
-﻿<MudNavMenu>
-    <MudText Typo="Typo.h6" Class="px-4">Porfolio</MudText>
-    <MudText Typo="Typo.body2" Class="px-4 mud-text-secondary">P'tits trucs en Blazor WebAssembly </MudText>
-    <MudDivider Class="my-2" />
-    <MudNavLink Href="/" IconColor="Color.Info" Icon="@Icons.Custom.FileFormats.FilePdf">Accueil</MudNavLink>
+<div class="cdl-nav-header">
+    <span class="cdl-nav-avatar">
+        <MudImage Src="img/logo.svg" Height="28" Width="28" ObjectFit="ObjectFit.Contain" />
+    </span>
+    <div class="cdl-nav-title">
+        <MudText Typo="Typo.h6" Class="cdl-nav-name">Capybara</MudText>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">P'tits trucs en Blazor WebAssembly</MudText>
+    </div>
+</div>
+<MudDivider Class="mx-4 mb-2" />
+<MudNavMenu>
+    <MudNavLink Href="/" IconColor="Color.Primary" Icon="@Icons.Material.Filled.Home">Accueil</MudNavLink>
     <MudNavGroup Title="Jeux" Icon="@Icons.Material.Filled.Games" Expanded="false">
         <MudNavGroup Title="Drapeaux Quiz" Icon="@Icons.Material.Filled.Flag" Expanded="false">
-            <MudNavLink Href="/guessflag" IconColor="Color.Info" Icon="@Icons.Material.Filled.Games">Départements</MudNavLink>
-            <MudNavLink Href="/countriesquiz" IconColor="Color.Info" Icon="@Icons.Material.Filled.Games">Pays</MudNavLink>
+            <MudNavLink Href="/guessflag" IconColor="Color.Primary" Icon="@Icons.Material.Filled.Games">Départements</MudNavLink>
+            <MudNavLink Href="/countriesquiz" IconColor="Color.Primary" Icon="@Icons.Material.Filled.Games">Pays</MudNavLink>
         </MudNavGroup>
 
-        <MudNavLink Href="/guessbreed" IconColor="Color.Info" Icon="@Icons.Material.Filled.Pets">Chiens quiz</MudNavLink>
+        <MudNavLink Href="/guessbreed" IconColor="Color.Primary" Icon="@Icons.Material.Filled.Pets">Chiens quiz</MudNavLink>
     </MudNavGroup>
     <MudNavGroup Title="Utilité" Icon="@Icons.Material.Rounded.Functions" Expanded="false">
-        <MudNavLink Href="/SpeechSynthesis" IconColor="Color.Info" Icon="@Icons.Material.Rounded.ChatBubbleOutline">Speech Synthesis</MudNavLink>
-        <MudNavLink Href="/file-transfer" IconColor="Color.Info" Icon="@Icons.Material.Rounded.Timer">File Transfer</MudNavLink>
-        <MudNavLink Href="/PWANotif" IconColor="Color.Info" Icon="@Icons.Material.Rounded.Info">Web push notification</MudNavLink>
+        <MudNavLink Href="/SpeechSynthesis" IconColor="Color.Primary" Icon="@Icons.Material.Rounded.ChatBubbleOutline">Speech Synthesis</MudNavLink>
+        <MudNavLink Href="/file-transfer" IconColor="Color.Primary" Icon="@Icons.Material.Rounded.Timer">File Transfer</MudNavLink>
+        <MudNavLink Href="/PWANotif" IconColor="Color.Primary" Icon="@Icons.Material.Rounded.Info">Web push notification</MudNavLink>
     </MudNavGroup>
-    <MudNavGroup Title="Docs" Icon="@Icons.Material.Rounded.Book" Expanded="false">
-        <MudNavGroup Title="Tutos" Icon="@Icons.Material.Rounded.NewReleases" Expanded="false">
-            <MudNavGroup Title="Ollama" Icon="@Icons.Material.Rounded.NewReleases" Expanded="false">
-                <MudNavLink Href="/Tutos/AMD_Ollama/amd_rocm_ollama_rx6500xt-fr" IconColor="Color.Info" Icon="@Icons.Material.Rounded.DocumentScanner">Ollama avec AMD Radeon RX 6500xt (Ubuntu)</MudNavLink>
-            </MudNavGroup>
-            <MudNavGroup Title="CaddyServer" Icon="@Icons.Material.Rounded.NewReleases" Expanded="false">
-                <MudNavLink Href="/Tutos/CaddyServer/BasicCaddySample-fr" IconColor="Color.Info" Icon="@Icons.Material.Rounded.DocumentScanner">Exemple Cadyfile</MudNavLink>
-            </MudNavGroup>
-            <MudNavGroup Title="Cockpit" Icon="@Icons.Material.Rounded.NewReleases" Expanded="false">
-                <MudNavLink Href="/Tutos/Cockpit/Cockpit_installation-fr" IconColor="Color.Info" Icon="@Icons.Material.Rounded.DocumentScanner">Installation Cockpit</MudNavLink>
-            </MudNavGroup>
-            <MudNavGroup Title="Jenkins" Icon="@Icons.Material.Rounded.NewReleases" Expanded="false">
-                <MudNavLink Href="/Tutos/Jenkins/BashSample_AutomatedDockerComposeDeployment-fr" IconColor="Color.Info" Icon="@Icons.Material.Rounded.DocumentScanner">Script Bash: Jenkins, docker</MudNavLink>
-            </MudNavGroup>
+    <MudNavGroup Title="Tutos" Icon="@Icons.Material.Rounded.School" Expanded="false">
+        <MudNavGroup Title="Ollama" Icon="@Icons.Material.Rounded.NewReleases" Expanded="false">
+            <MudNavLink Href="/Tutos/AMD_Ollama/amd_rocm_ollama_rx6500xt-fr" IconColor="Color.Primary" Icon="@Icons.Material.Rounded.DocumentScanner">Ollama avec AMD Radeon RX 6500xt (Ubuntu)</MudNavLink>
         </MudNavGroup>
-
+        <MudNavGroup Title="CaddyServer" Icon="@Icons.Material.Rounded.NewReleases" Expanded="false">
+            <MudNavLink Href="/Tutos/CaddyServer/BasicCaddySample-fr" IconColor="Color.Primary" Icon="@Icons.Material.Rounded.DocumentScanner">Exemple Cadyfile</MudNavLink>
+        </MudNavGroup>
+        <MudNavGroup Title="Cockpit" Icon="@Icons.Material.Rounded.NewReleases" Expanded="false">
+            <MudNavLink Href="/Tutos/Cockpit/Cockpit_installation-fr" IconColor="Color.Primary" Icon="@Icons.Material.Rounded.DocumentScanner">Installation Cockpit</MudNavLink>
+        </MudNavGroup>
+        <MudNavGroup Title="Jenkins" Icon="@Icons.Material.Rounded.NewReleases" Expanded="false">
+            <MudNavLink Href="/Tutos/Jenkins/BashSample_AutomatedDockerComposeDeployment-fr" IconColor="Color.Primary" Icon="@Icons.Material.Rounded.DocumentScanner">Script Bash: Jenkins, docker</MudNavLink>
+        </MudNavGroup>
     </MudNavGroup>
 
     <MudNavGroup Title="Docs" Icon="@Icons.Material.Rounded.Book" Expanded="false">
@@ -48,6 +52,6 @@
         }
     </MudNavGroup>
 
-    <MudNavLink Href="/aboutme" IconColor="Color.Info" Icon="@Icons.Material.Rounded.Man2">Moi, qui suis-je?</MudNavLink>
+    <MudNavLink Href="/aboutme" IconColor="Color.Primary" Icon="@Icons.Material.Rounded.Man2">Moi, qui suis-je?</MudNavLink>
 
-</MudNavMenu> 
+</MudNavMenu>
