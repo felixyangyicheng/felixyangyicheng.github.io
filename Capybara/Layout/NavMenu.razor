@@ -23,22 +23,10 @@
         <MudNavLink Href="/file-transfer" IconColor="Color.Primary" Icon="@Icons.Material.Rounded.Timer">File Transfer</MudNavLink>
         <MudNavLink Href="/PWANotif" IconColor="Color.Primary" Icon="@Icons.Material.Rounded.Info">Web push notification</MudNavLink>
     </MudNavGroup>
-    <MudNavGroup Title="Tutos" Icon="@Icons.Material.Rounded.School" Expanded="false">
-        <MudNavGroup Title="Ollama" Icon="@Icons.Material.Rounded.NewReleases" Expanded="false">
-            <MudNavLink Href="/Tutos/AMD_Ollama/amd_rocm_ollama_rx6500xt-fr" IconColor="Color.Primary" Icon="@Icons.Material.Rounded.DocumentScanner">Ollama avec AMD Radeon RX 6500xt (Ubuntu)</MudNavLink>
-        </MudNavGroup>
-        <MudNavGroup Title="CaddyServer" Icon="@Icons.Material.Rounded.NewReleases" Expanded="false">
-            <MudNavLink Href="/Tutos/CaddyServer/BasicCaddyfileSample-fr" IconColor="Color.Primary" Icon="@Icons.Material.Rounded.DocumentScanner">Exemple Cadyfile</MudNavLink>
-        </MudNavGroup>
-        <MudNavGroup Title="Cockpit" Icon="@Icons.Material.Rounded.NewReleases" Expanded="false">
-            <MudNavLink Href="/Tutos/Cockpit/Cockpit_installation-fr" IconColor="Color.Primary" Icon="@Icons.Material.Rounded.DocumentScanner">Installation Cockpit</MudNavLink>
-        </MudNavGroup>
-        <MudNavGroup Title="Jenkins" Icon="@Icons.Material.Rounded.NewReleases" Expanded="false">
-            <MudNavLink Href="/Tutos/Jenkins/BashSample_AutomatedDockerComposeDeployment-fr" IconColor="Color.Primary" Icon="@Icons.Material.Rounded.DocumentScanner">Script Bash: Jenkins, docker</MudNavLink>
-        </MudNavGroup>
-    </MudNavGroup>
-
     <MudNavGroup Title="Docs" Icon="@Icons.Material.Rounded.Book" Expanded="false">
+        @* The single source of truth for documentation links: nav-structure.json
+           generated from Capybara/Docs by Scripts/nav-gene.ps1. (A hardcoded
+           "Tutos" group duplicating these links used to sit here.) *@
         @if (docs is null)
         {
             <MudText Color="Color.Warning">Chargement de la documentation...</MudText>

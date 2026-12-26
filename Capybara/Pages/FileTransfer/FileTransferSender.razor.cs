@@ -52,6 +52,14 @@ namespace Capybara.Pages.FileTransfer
         protected override async Task OnParametersSetAsync()
         {
             await base.OnInitializedAsync();
+            // Static prerender (BlazorWasmPreRendering.Build) runs on plain .NET at
+            // publish time: there is no browser JS runtime here, and the hub calls
+            // below would connect to the live server and CREATE A REAL ROOM from the
+            // build machine. Render the markup shell only.
+            if (!OperatingSystem.IsBrowser())
+            {
+                return;
+            }
             System.Console.WriteLine($"Préparation à l'initialisation de la salle....");
             _objRef = DotNetObjectReference.Create(this);
 

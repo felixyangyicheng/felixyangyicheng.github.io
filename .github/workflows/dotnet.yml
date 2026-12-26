@@ -8,6 +8,8 @@ on:
   pull_request:
     branches:
       - master
+  # Manual trigger (the site README already advertises it).
+  workflow_dispatch:
   schedule:
       # Runs every sunday 05.00 PM UTC (22.30 PM IST Equivalent). Pattern - "*(0-59 minute) *(0-23 hour) *(1-31 day of the month) *(1-12 month) *(0-6 day of the week)"
       - cron: '0 17 * * 0'
@@ -93,7 +95,7 @@ jobs:
             touch dist/Capybara/wwwroot/.nojekyll
             cp dist/Capybara/wwwroot/index.html dist/Capybara/wwwroot/404.html    
             sed -i '$d' dist/Capybara/wwwroot/README.md  
-            echo "Dernière modification: $(date +"%Y-%m-%dT%I:%M:%pZ")" >> dist/Capybara/wwwroot/README.md 
+            echo "Dernière modification: $(date -u +"%Y-%m-%dT%H:%M:%SZ")" >> dist/Capybara/wwwroot/README.md
 
 
       # Rewrite base href        

@@ -11,17 +11,22 @@
 		<BlazorWebAssemblyPreserveCollationData>false</BlazorWebAssemblyPreserveCollationData>
 		<BlazorWasmPrerenderingDeleteLoadingContents>true</BlazorWasmPrerenderingDeleteLoadingContents>	
 		<BlazorWasmPrerenderingMode>WebAssemblyPrerendered</BlazorWasmPrerenderingMode>
+		<!-- Routes that nothing links to (button-only navigation) are prerendered
+		     explicitly on top of the automatic crawl. Pages that would dial the
+		     SignalR hub or touch JS during startup guard on OperatingSystem.IsBrowser(). -->
+		<BlazorWasmPrerenderingUrlPathToExplicitFetch>/dominomain;/domino/create;/interops;/motomakers;/chart;/calendar;/makeappointment;/CodeScan;/file-transfer/sender</BlazorWasmPrerenderingUrlPathToExplicitFetch>
+		<!-- The crawler follows the relative LICENSE link inside the rendered
+		     README and only bakes a NotFound shell there; skip it. -->
+		<BlazorWasmPrerenderingUrlPathRegexToIgnore>/LICENSE$</BlazorWasmPrerenderingUrlPathRegexToIgnore>
+		<!-- Satellite resource assemblies: keep French only. The neutral (English)
+		     strings are embedded in the main assemblies and every other culture
+		     falls back to them, so the ~30 other satellite *.resources.wasm that
+		     used to ship (mostly Heron.MudCalendar UI strings) are dead weight. -->
+		<SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
 		<PublishTrimmed Condition="'$(Configuration)' == 'Release'">true</PublishTrimmed>
 		<RunAOTCompilation Condition="'$(Configuration)' == 'Release'">true</RunAOTCompilation>
 		<WasmStripILAfterAOT Condition="'$(Configuration)' == 'Release'">true</WasmStripILAfterAOT>
     </PropertyGroup>
-
-    <ItemGroup>
-      <Content Include="Docs\AMD_Ollama\amd_rocm_ollama_rx6500xt-fr.md" />
-      <Content Include="Docs\CaddyServer\BasicCaddyfileSample-fr.md" />
-      <Content Include="Docs\Cockpit\Cockpit_installation-fr.md" />
-      <Content Include="Docs\Jenkins\BashSample_AutomatedDockerComposeDeployment-fr.md" />
-    </ItemGroup>
 
     <ItemGroup>
         <PackageReference Include="Blazor-ApexCharts" Version="8.0.0" />

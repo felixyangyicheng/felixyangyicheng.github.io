@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using Capybara.HashCheckService;
 using Capybara.Models.Enums;
@@ -54,6 +55,23 @@ public class HashServiceTests
         foreach (var hashType in Enum.GetValues<HashTypeEnum>())
         {
             Assert.That(new HashServiceFactory().Create(hashType), Is.Not.Null, $"no service for {hashType}");
+        }
+    }
+
+    [Test]
+    public async Task Md5_above_chunk_threshold_matches_oneshot_and_bcl()
+    {
+        // HashService switches to incremental feeding above 256 KB; the result must
+        // be identical to the single-pass path and to the BCL oracle on desktop.
+        foreach (var length in new[] { 262_144, 262_145, 600_001, 1_000_000 })
+        {
+            var data = new byte[length];
+            new Random(length).NextBytes(data);
+
+            var viaService = await new HashService(HashTypeEnum.MD5).ComputeHashAsync(data, false);
+            var expected = Convert.ToHexString(MD5.HashData(data)).ToLowerInvariant();
+
+            Assert.That(viaService, Is.EqualTo(expected), $"failed at length {length}");
         }
     }
 }

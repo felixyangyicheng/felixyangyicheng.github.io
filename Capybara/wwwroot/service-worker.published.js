@@ -13,7 +13,12 @@ const cacheName = `${cacheNamePrefix}${self.assetsManifest.version}`;
 // or same-origin JSON), so repeat visits do not hit the network again.
 const runtimeCacheName = `${cacheNamePrefix}runtime-${self.assetsManifest.version}`;
 const offlineAssetsInclude = [ /\.dll$/, /\.pdb$/, /\.wasm/, /\.html/, /\.js$/, /\.json$/, /\.css$/, /\.woff$/, /\.png$/, /\.jpe?g$/, /\.gif$/, /\.ico$/, /\.blat$/, /\.dat$/ ];
-const offlineAssetsExclude = [ /^service-worker\.js$/ ];
+// ApexCharts ships ~1.6 MB of JS/CSS/locales (full.min.js alone is 1.36 MB) under
+// _content/Blazor-ApexCharts. The chart component dynamic-imports them only when a
+// chart renders, and the runtime cache below picks them up on first online use — so
+// they are excluded from the install-time precache burst instead of delaying SW
+// activation for visitors who never open a chart page.
+const offlineAssetsExclude = [ /^service-worker\.js$/, /_content\/Blazor-ApexCharts\// ];
 
 async function onInstall(event) {
     console.info('Service worker: Install');
@@ -75,7 +80,12 @@ async function onFetch(event) {
 }
 
 self.addEventListener('push', event => {
-    const payload = event.data.json();
+    let payload = {};
+    try {
+        payload = event.data ? event.data.json() : {};
+    } catch {
+        // Malformed push payload: notify with defaults instead of an unhandled rejection.
+    }
     event.waitUntil(
         self.registration.showNotification('Service Monitor', {
             body: payload.message,

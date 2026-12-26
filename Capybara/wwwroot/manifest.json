@@ -1,15 +1,16 @@
 {
-  "name": "Portfolio",
-  "short_name": "Portfolio",
+  "name": "Capybara — P'tits trucs en Blazor WebAssembly",
+  "short_name": "Capybara",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#03173d",
+  "theme_color": "#122A46",
   "icons": [
     {
-      "src": "img/bike.png",
+      "src": "img/icon-512.png",
       "type": "image/png",
-      "sizes": "512x512"
+      "sizes": "512x512",
+      "purpose": "any"
     }
   ]
 }

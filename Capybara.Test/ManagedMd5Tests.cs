@@ -39,4 +39,26 @@ public class ManagedMd5Tests
         new Random(42).NextBytes(big);
         Assert.That(ManagedMd5.HashData(big), Is.EqualTo(MD5.HashData(big)), "failed at 1 MB");
     }
+
+    [Test]
+    public void IncrementalMd5_matches_bcl_for_arbitrary_append_boundaries()
+    {
+        // The block-completion branch of Append (pending tail continued by the next
+        // call) is only reachable when a chunk boundary is NOT a multiple of 64;
+        // HashService's own 256 KB chunks are, so this fuzzes the splitter directly.
+        var data = new byte[1_000_000];
+        new Random(7).NextBytes(data);
+        var expected = MD5.HashData(data);
+
+        foreach (var chunkSize in new[] { 1, 7, 63, 65, 1000, 65_536 + 1, 262_143, 262_145 })
+        {
+            var hasher = new ManagedMd5.IncrementalMd5();
+            for (var offset = 0; offset < data.Length; offset += chunkSize)
+            {
+                var length = Math.Min(chunkSize, data.Length - offset);
+                hasher.Append(data.AsSpan(offset, length));
+            }
+            Assert.That(hasher.FinalizeHash(), Is.EqualTo(expected), $"failed appending in {chunkSize}-byte chunks");
+        }
+    }
 }

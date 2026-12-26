@@ -18,7 +18,8 @@
     <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
     <link href="_content/BlazorPro.Spinkit/spinkit.min.css" rel="stylesheet" />
 
-    <link href="_content/Heron.MudCalendar/Heron.MudCalendar.min.css" rel="stylesheet" />
+    <!-- Heron.MudCalendar injects its own CSS (and dynamic-imports its ES module)
+         from the lazy-loaded assembly at runtime, so no global tags are needed. -->
     <link rel="stylesheet" href="css/app.css" />
     <link href="_content/Toolbelt.Blazor.PWA.Updater/Toolbelt.Blazor.PWA.Updater.bundle.scp.css"
           rel="stylesheet" />
@@ -45,7 +46,9 @@
 
 
 
-    <script type="module" src="_content/Heron.MudCalendar/Heron.MudCalendar.min.js"></script>
+    <!-- Heron.MudCalendar.min.js used to sit here as a global module script that nothing
+         imported; the lazy-loaded component dynamic-imports it itself, so it is dropped
+         (saves a request + 11 KB on every page). -->
     <!-- ApexCharts JS is imported on demand by the Blazor-ApexCharts component itself
          (it dynamically imports _content/Blazor-ApexCharts/js/blazor-apexcharts.js),
          so the ~1.4 MB apexcharts.full.min.js is only downloaded when a chart renders.

@@ -123,7 +123,11 @@ internal static class ManagedMd5
         private uint _d = 0x10325476;
 
         // Bytes of the current message not yet processed into a full block.
-        private readonly byte[] _pending = new byte[63];
+        // 64 bytes (not 63): the pending-continuation branch fills this buffer to a
+        // full block whenever a chunk boundary lands mid-block; a 63-byte buffer
+        // made that CopyTo throw "Destination is too short" — dormant until the
+        // boundary-fuzz test in ManagedMd5Tests reached it.
+        private readonly byte[] _pending = new byte[64];
         private int _pendingLength;
         private long _totalBytes;
 

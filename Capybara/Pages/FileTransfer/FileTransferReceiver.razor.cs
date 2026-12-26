@@ -17,6 +17,12 @@ namespace Capybara.Pages.FileTransfer
         protected override async Task OnParametersSetAsync()
         {
             await base.OnInitializedAsync();
+            // See FileTransferSender: static prerender must not dial the hub or touch
+            // a JS runtime that does not exist outside the browser.
+            if (!OperatingSystem.IsBrowser())
+            {
+                return;
+            }
             System.Console.WriteLine($"Préparation à l'initialisation du module....");
             _objRef = DotNetObjectReference.Create(this);
 
