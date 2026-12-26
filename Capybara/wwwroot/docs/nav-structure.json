@@ -1,67 +1,67 @@
 ﻿{
     "Title":  "Docs",
-    "Url":  "/docs",
+    "Url":  "/tutos",
     "IsFolder":  true,
     "Children":  [
-                     {
-                         "Title":  "Jenkins",
-                         "Url":  "",
-                         "IsFolder":  true,
-                         "Children":  {
-                                          "Title":  "BashSample AutomatedDockerComposeDeployment fr",
-                                          "Url":  "/docs/jenkins/bashsample_automateddockercomposedeployment-fr",
-                                          "IsFolder":  false,
-                                          "Children":  [
-
-                                                       ]
-                                      }
-                     },
-                     {
-                         "Title":  "Podman",
-                         "Url":  "",
-                         "IsFolder":  true,
-                         "Children":  {
-
-                                      }
-                     },
                      {
                          "Title":  "Cockpit",
                          "Url":  "",
                          "IsFolder":  true,
-                         "Children":  {
-                                          "Title":  "Cockpit installation fr",
-                                          "Url":  "/docs/cockpit/cockpit_installation-fr",
-                                          "IsFolder":  false,
-                                          "Children":  [
+                         "Children":  [
+                                          {
+                                              "Title":  "Cockpit installation fr",
+                                              "Url":  "/tutos/Cockpit/Cockpit_installation-fr",
+                                              "IsFolder":  false,
+                                              "Children":  [
 
-                                                       ]
-                                      }
+                                                           ]
+                                          }
+                                      ]
+                     },
+                     {
+                         "Title":  "Jenkins",
+                         "Url":  "",
+                         "IsFolder":  true,
+                         "Children":  [
+                                          {
+                                              "Title":  "BashSample AutomatedDockerComposeDeployment fr",
+                                              "Url":  "/tutos/Jenkins/BashSample_AutomatedDockerComposeDeployment-fr",
+                                              "IsFolder":  false,
+                                              "Children":  [
+
+                                                           ]
+                                          }
+                                      ]
                      },
                      {
                          "Title":  "AMD Ollama",
                          "Url":  "",
                          "IsFolder":  true,
-                         "Children":  {
-                                          "Title":  "amd rocm ollama rx6500xt fr",
-                                          "Url":  "/docs/amd_ollama/amd_rocm_ollama_rx6500xt-fr",
-                                          "IsFolder":  false,
-                                          "Children":  [
+                         "Children":  [
+                                          {
+                                              "Title":  "amd rocm ollama rx6500xt fr",
+                                              "Url":  "/tutos/AMD_Ollama/amd_rocm_ollama_rx6500xt-fr",
+                                              "IsFolder":  false,
+                                              "Children":  [
 
-                                                       ]
-                                      }
+                                                           ]
+                                          }
+                                      ]
                      },
                      {
                          "Title":  "CaddyServer",
                          "Url":  "",
                          "IsFolder":  true,
-                         "Children":  {
-                                          "Title":  "BasicCaddyfileSample fr",
-                                          "Url":  "/docs/caddyserver/basiccaddyfilesample-fr",
-                                          "IsFolder":  false,
-                                          "Children":  [
+                         "Children":  [
+                                          {
+                                              "Title":  "BasicCaddyfileSample fr",
+                                              "Url":  "/tutos/CaddyServer/BasicCaddyfileSample-fr",
+                                              "IsFolder":  false,
+                                              "Children":  [
 
-                                                       ]
-                                      }
+                                                           ]
+                                          }
+                                      ]
                      }
                  ]
 }

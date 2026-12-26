@@ -18,7 +18,10 @@ namespace Capybara.Pages.FileTransfer
 
         private readonly List<FileTransferInfo> _files = new List<FileTransferInfo>();
 
-        private readonly SemaphoreSlim _fileQueueSlim = new(1, 3); // used to be 1,1 
+        // One file at a time: the chunk protocol carries no file id (the receiver
+        // attributes every chunk to the first Sending file), so concurrent sends
+        // would interleave chunks and corrupt the transfer.
+        private readonly SemaphoreSlim _fileQueueSlim = new(1, 1);
         private readonly ConcurrentQueue<FileTransferInfo> _fileQueue = new ConcurrentQueue<FileTransferInfo>();
         private int _lastRenderedPercent = -1;
 
@@ -283,9 +286,15 @@ namespace Capybara.Pages.FileTransfer
         }
 		private async Task SendFileAsync(FileTransferInfo file)
 		{
+			// WebRTC hand-off: sendFile() only queues the chunks in JS, so the
+			// transfer really completes later via the FileSent callback; until then
+			// the file must stay in Sending (progress callbacks key on it) and the
+			// semaphore stays held (released by FileSent, not by finally below).
+			var awaitCompletionCallback = false;
 			try
 			{
 				file.State = FileTransferStateEnum.Sending;
+				_lastRenderedPercent = -1; // new file: restart the render throttle
 
 				FileMetadata fileMetadata = file as FileMetadata;
 
@@ -295,7 +304,18 @@ namespace Capybara.Pages.FileTransfer
 					await JSRuntime.InvokeVoidAsync("sendFileInfo", JsonSerializer.Serialize(fileMetadata));
 
 					// Send the actual file data in chunks
-					await JSRuntime.InvokeVoidAsync("sendFile", file.FileContext);
+					awaitCompletionCallback = true;
+					try
+					{
+						await JSRuntime.InvokeVoidAsync("sendFile", file.FileContext);
+					}
+					catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+					{
+						// JS never took over: complete here so finally releases the slot.
+						awaitCompletionCallback = false;
+						file.State = FileTransferStateEnum.Sent;
+						throw;
+					}
 				}
 				else if (_connectionType == ConnectionTypeEnum.ServiceRelay)
 				{
@@ -306,7 +326,10 @@ namespace Capybara.Pages.FileTransfer
 					await SendFileWithSignalRAsync(file);
 				}
 
-				file.State = FileTransferStateEnum.Sent;
+				if (_connectionType != ConnectionTypeEnum.WebRTC)
+				{
+					file.State = FileTransferStateEnum.Sent;
+				}
 			}
 			catch (Exception ex) when (ex is JSException or JSDisconnectedException)
 			{
@@ -315,8 +338,14 @@ namespace Capybara.Pages.FileTransfer
 			}
 			finally
 			{
-				// Release the semaphore slot when the file is sent
-				_fileQueueSlim.Release();
+				// Release the semaphore slot when the file is sent. For a successful
+				// WebRTC hand-off the release is deferred to FileSent(), when the
+				// datachannel reports the last chunk; releasing here would let the
+				// next file's metadata interleave with this file's chunk stream.
+				if (!awaitCompletionCallback)
+				{
+					_fileQueueSlim.Release();
+				}
 			}
 		}
 		private async Task SendFileWithSignalRAsync(FileTransferInfo file)
@@ -369,7 +398,11 @@ namespace Capybara.Pages.FileTransfer
         [JSInvokable]
         public async Task FileSending(int length)
         {
-            var file = _files.First(x => x.State == FileTransferStateEnum.Sending);
+            var file = _files.FirstOrDefault(x => x.State == FileTransferStateEnum.Sending);
+            if (file is null || file.FileSize <= 0)
+            {
+                return;
+            }
             file.TransferProgress = (double)(file.FileSize - length) / file.FileSize * 100;
             // Throttle: only re-render when the whole-percent value changes.
             if ((int)file.TransferProgress != _lastRenderedPercent)
@@ -382,8 +415,15 @@ namespace Capybara.Pages.FileTransfer
         [JSInvokable]
         public async Task FileSent()
         {
-            _files.First(x => x.State == FileTransferStateEnum.Sending).State = FileTransferStateEnum.Sent;
-            _fileQueueSlim.Release();
+            // Last WebRTC chunk flushed: complete the file and free the queue slot
+            // (the SendFileAsync finally deliberately skipped the release for the
+            // hand-off path so the next file cannot interleave its chunks).
+            var file = _files.FirstOrDefault(x => x.State == FileTransferStateEnum.Sending);
+            if (file != null)
+            {
+                file.State = FileTransferStateEnum.Sent;
+                _fileQueueSlim.Release();
+            }
             await InvokeAsync(StateHasChanged);
         }
 

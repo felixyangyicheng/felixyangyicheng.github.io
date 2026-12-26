@@ -39,16 +39,20 @@
     </MudNavGroup>
 
     <MudNavGroup Title="Docs" Icon="@Icons.Material.Rounded.Book" Expanded="false">
-        @if (docs != null)
+        @if (docs is null)
+        {
+            <MudText Color="Color.Warning">Chargement de la documentation...</MudText>
+        }
+        else if (docs.Count == 0)
+        {
+            <MudText Class="mud-text-secondary">Aucune documentation.</MudText>
+        }
+        else
         {
             @foreach (var item in docs)
             {
                 @BuildNav(item)
             }
-        }
-        else
-        {
-            <MudText Color="Color.Warning">Chargement de la documentation...</MudText>
         }
     </MudNavGroup>
 

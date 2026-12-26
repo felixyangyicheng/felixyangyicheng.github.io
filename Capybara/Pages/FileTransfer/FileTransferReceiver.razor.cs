@@ -139,6 +139,13 @@ namespace Capybara.Pages.FileTransfer
             file.FileContext = Array.Empty<byte>();
             file.State = FileTransferStateEnum.Sending;
             _files.Add(file);
+            // BUGFIX: chunks arrive one at a time (WebRTC datachannel is fed 16 KB
+            // blocks by file-transfer.js; the SignalR relay forwards the same 16 KB
+            // blocks). `file.FileContext = chunk` kept only the LAST chunk, so every
+            // file over 16 KB ended up truncated and failed its SHA1 check. Chunks
+            // are now accumulated per file until the "sent" signal completes it.
+            _reassembling[file] = new MemoryStream();
+            _lastRenderedPercent = -1; // new file: restart the render throttle
             await InvokeAsync(StateHasChanged);
         }
 
@@ -148,13 +155,27 @@ namespace Capybara.Pages.FileTransfer
             await OnFileReceived();
         }
 
+        // Reassembly buffer for the file currently in Sending state; its contents
+        // are handed to file.FileContext when OnFileReceived() finalizes the file.
+        private readonly Dictionary<FileTransferInfo, MemoryStream> _reassembling = new();
         private int _lastRenderedPercent = -1;
 
         private async Task OnFileReceivingAsync(byte[] buffer)
         {
-            var file = _files.First(x => x.State == FileTransferStateEnum.Sending);
-            file.FileContext = buffer;
-            file.TransferProgress = (double)file.FileContext.Length / file.FileSize * 100;
+            var file = _files.FirstOrDefault(x => x.State == FileTransferStateEnum.Sending);
+            if (file is null || buffer.Length == 0)
+            {
+                return;
+            }
+            if (!_reassembling.TryGetValue(file, out var stream))
+            {
+                stream = new MemoryStream();
+                _reassembling[file] = stream;
+            }
+            stream.Write(buffer, 0, buffer.Length);
+            file.TransferProgress = file.FileSize > 0
+                ? Math.Min(100.0, (double)stream.Length / file.FileSize * 100)
+                : 100.0;
             // Throttle: one render per whole percent instead of one per received chunk.
             if ((int)file.TransferProgress != _lastRenderedPercent)
             {
@@ -165,7 +186,18 @@ namespace Capybara.Pages.FileTransfer
 
         private async Task OnFileReceived()
         {
-            var file = _files.First(x => x.State == FileTransferStateEnum.Sending);
+            var file = _files.FirstOrDefault(x => x.State == FileTransferStateEnum.Sending);
+            if (file is null)
+            {
+                return;
+            }
+            if (_reassembling.TryGetValue(file, out var stream))
+            {
+                file.FileContext = stream.ToArray();
+                _reassembling.Remove(file);
+                stream.Dispose();
+            }
+            file.State = FileTransferStateEnum.Sent;
             var sha1 = await HashServiceFactory.Create(HashTypeEnum.SHA1).ComputeHashAsync(file.FileContext, false);
             if (file.SHA1 != sha1)
             {
@@ -176,7 +208,6 @@ namespace Capybara.Pages.FileTransfer
             {
                 file.Succeed = true;
             }
-            file.State = FileTransferStateEnum.Sent;
             await InvokeAsync(StateHasChanged);
         }
 
@@ -196,6 +227,11 @@ namespace Capybara.Pages.FileTransfer
         public void Dispose()
         {
             _objRef?.Dispose();
+            foreach (var stream in _reassembling.Values)
+            {
+                stream.Dispose();
+            }
+            _reassembling.Clear();
         }
     }
 }

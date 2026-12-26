@@ -46,9 +46,11 @@
 
 
     <script type="module" src="_content/Heron.MudCalendar/Heron.MudCalendar.min.js"></script>
-    @* ApexCharts JS is imported on demand by the Blazor-ApexCharts component itself
-       (it dynamically imports _content/Blazor-ApexCharts/js/blazor-apexcharts.js),
-       so the ~1.4 MB apexcharts.full.min.js is only downloaded when a chart renders. *@
+    <!-- ApexCharts JS is imported on demand by the Blazor-ApexCharts component itself
+         (it dynamically imports _content/Blazor-ApexCharts/js/blazor-apexcharts.js),
+         so the ~1.4 MB apexcharts.full.min.js is only downloaded when a chart renders.
+         NOTE: index.html is shipped as-is — a Razor "@*...*" comment here would leak
+         into every page as literal text (it used to; do not put Razor syntax here). -->
     <script src="pushNotifications.js"></script>
     <script src="/js/scroll.js"></script>
     <script src="js/file-transfer.js"></script>

@@ -94,12 +94,18 @@ public class LazyLoader
             list.Add(Scanner);
         }
 
-        if (path is "chart" or "countriesquiz" or "GuessBreed")
+        // BUGFIX: compare case-insensitively. The nav links (and the prerendered
+        // pages) use lowercase paths like /guessbreed, while the route templates
+        // say /GuessBreed — an exact case-sensitive match silently skipped the
+        // preload and the first chart render threw a TypeLoadException.
+        var normalized = path.ToLowerInvariant();
+
+        if (normalized is "chart" or "countriesquiz" or "guessbreed")
         {
             list.Add(Charts);
         }
 
-        if (path is "calendar" or "makeappointment")
+        if (normalized is "calendar" or "makeappointment")
         {
             list.Add(Calendar);
         }
