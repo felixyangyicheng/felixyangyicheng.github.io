@@ -13,6 +13,9 @@ GitHub Pages at <https://felixyangyicheng.github.io>.
 
 ## Run locally
 
+Requires a .NET 11 SDK in the `11.0.1xx` feature band (see `global.json`,
+`rollForward: latestFeature` — 11.0.100 or newer).
+
 ```bash
 dotnet run --project Capybara --launch-profile https
 ```
