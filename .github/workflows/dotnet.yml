@@ -36,7 +36,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 11.0.1xx
+          dotnet-version: 11.0.101
       - name: Restore dependencies
         run: dotnet restore ./Capybara.sln
       - name: Checking Outdated Nuget Packages
@@ -58,10 +58,14 @@ jobs:
         uses: actions/checkout@v4
 
       # Install .NET SDK
+      # Pinned: 11.0.100's wasm runtime crashes at startup in Firefox
+      # ("RuntimeError: indirect call to null"); 11.0.101 (11.0.1 patch) fixes
+      # it. global.json keeps 11.0.100 + latestFeature so developers on the GA
+      # 100 SDK still build; CI resolves up to 101.
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 11.0.1xx
+          dotnet-version: 11.0.101
       # Generate Navigation json file
       - name: Generate Navigation
         shell: pwsh
