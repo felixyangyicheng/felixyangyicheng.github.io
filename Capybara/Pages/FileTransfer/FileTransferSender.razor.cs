@@ -15,6 +15,7 @@ namespace Capybara.Pages.FileTransfer
         private bool _qrGenerated = false;
 
         private bool _isReceiverJoined = false;
+        private bool _serviceUnavailable = false;
         private ConnectionTypeEnum _connectionType = ConnectionTypeEnum.None;
 
         private HubConnection _hub = null!;
@@ -112,7 +113,19 @@ namespace Capybara.Pages.FileTransfer
                 }
                 await InvokeAsync(StateHasChanged);
             });
-            await _hub.StartAsync();
+            try
+            {
+                await _hub.StartAsync();
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or Microsoft.AspNetCore.SignalR.HubException)
+            {
+                // Le service de mise en relation (duckdns) est hors ligne :
+                // on reste sur la page avec un message clair plutôt que
+                // de propager une exception brute vers le blazor-error-ui.
+                _serviceUnavailable = true;
+                Logger.LogWarning(ex, "Le service de transfert de fichiers est injoignable");
+                return;
+            }
 
             try
             {
@@ -124,7 +137,16 @@ namespace Capybara.Pages.FileTransfer
                 throw;
             }
 
-            _roomId = await _hub.InvokeAsync<int>("CreateRoom");
+            try
+            {
+                _roomId = await _hub.InvokeAsync<int>("CreateRoom");
+            }
+            catch (Exception ex) when (ex is Microsoft.AspNetCore.SignalR.HubException or TaskCanceledException)
+            {
+                _serviceUnavailable = true;
+                Logger.LogWarning(ex, "La création de la salle de transfert a échoué");
+                return;
+            }
             _qrValue = $"{NavigationManager.BaseUri}file-transfer/receiver/{_roomId}";
 
             Logger.LogDebug("En attente de l'arrivée du destinataire....");

@@ -23,8 +23,16 @@
 <MudPaper Width="100%" Elevation="0">
     <MudContainer MaxWidth="MaxWidth.Small">
         <MudGrid>
+            @if (_serviceUnavailable)
+            {
+                <MudItem xs="12">
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
+                        Le service de mise en relation est injoignable pour le moment. Vérifiez votre connexion ou réessayez plus tard.
+                    </MudAlert>
+                </MudItem>
+            }
 
-            @if (_roomId == 0)
+            @if (_roomId == 0 && !_serviceUnavailable)
             {
             <MudItem xs="12" sm="12" md="12">
                     <MudProgressCircular Color="MudBlazor.Color.Primary"

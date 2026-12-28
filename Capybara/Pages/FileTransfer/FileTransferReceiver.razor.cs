@@ -10,6 +10,7 @@ namespace Capybara.Pages.FileTransfer
         public int RoomId { get; set; }
 
         private ConnectionTypeEnum _connectionType = ConnectionTypeEnum.None;
+        private bool _serviceUnavailable = false;
 
         private HubConnection _hub = null!;
         private DotNetObjectReference<FileTransferReceiver> _objRef = null!;
@@ -93,7 +94,17 @@ namespace Capybara.Pages.FileTransfer
                 await OnFileReceived();
             });
 
-            await _hub.StartAsync();
+            try
+            {
+                await _hub.StartAsync();
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or Microsoft.AspNetCore.SignalR.HubException)
+            {
+                // See FileTransferSender: friendly degradation when the relay is down.
+                _serviceUnavailable = true;
+                Logger.LogWarning(ex, "Le service de transfert de fichiers est injoignable");
+                return;
+            }
             try
             {
                 await JSRuntime.InvokeVoidAsync("initialization", _objRef, Urls.StunServer);
@@ -104,12 +115,19 @@ namespace Capybara.Pages.FileTransfer
                 throw;
             }
 
-            var result = await _hub.InvokeAsync<string>("JoinRoom", RoomId);
-            if (result != "ok")
+            try
             {
-                await Dialog.ShowMessageBoxAsync("Avertissement", result, yesText: "Confirmer");
-                NavigationManager.NavigateTo($"/file-transfer");
-                return;
+                var result = await _hub.InvokeAsync<string>("JoinRoom", RoomId);
+                if (result != "ok")
+                {
+                    await Dialog.ShowMessageBoxAsync("Avertissement", result, yesText: "Confirmer");
+                    NavigationManager.NavigateTo($"/file-transfer");
+                }
+            }
+            catch (Exception ex) when (ex is Microsoft.AspNetCore.SignalR.HubException or TaskCanceledException)
+            {
+                _serviceUnavailable = true;
+                Logger.LogWarning(ex, "La jointure de la salle {RoomId} a échoué", RoomId);
             }
         }
 

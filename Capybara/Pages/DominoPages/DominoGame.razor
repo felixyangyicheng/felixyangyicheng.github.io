@@ -20,6 +20,7 @@
     private bool isGameStarted = false;
     private bool isRoundEnded = false;
     private bool isGameEnded = false;
+    private bool _serviceUnavailable = false;
 
     protected override async Task OnInitializedAsync()
     {
@@ -77,8 +78,17 @@
             }
         });
 
-        await _hub.StartAsync();
-        await _hub.SendAsync("CreateGame", HostId, NumberOfPlayers, NumberOfRounds);
+        try
+        {
+            await _hub.StartAsync();
+            await _hub.SendAsync("CreateGame", HostId, NumberOfPlayers, NumberOfRounds);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or Microsoft.AspNetCore.SignalR.HubException)
+        {
+            // Relay for the domino game (duckdns) unreachable: friendly message
+            // instead of an eternal "Creating game..." spinner or error UI.
+            _serviceUnavailable = true;
+        }
     }
 
     private async Task JoinGame()
@@ -107,7 +117,16 @@
     <h3>Game: @HostId</h3>
     @if (currentGame == null)
     {
-        <p>Creating game...</p>
+        if (_serviceUnavailable)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
+                Le serveur du jeu de dominos est injoignable pour le moment. Réessayez plus tard.
+            </MudAlert>
+        }
+        else
+        {
+            <p>Creating game...</p>
+        }
     }
     else if (!isGameStarted)
     {
