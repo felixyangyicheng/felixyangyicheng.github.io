@@ -69,8 +69,12 @@ public class LazyLoader
         }
     }
 
-    private static string[] AssembliesFor(string path)
+    // internal + static so the unit tests can pin the route→assembly mapping
+    // without spinning up the LazyAssemblyLoader (this table caused a real
+    // TypeLoadException bug once, see the case-normalization note below).
+    internal static string[] AssembliesFor(string path)
     {
+        path = path.Trim('/');
         const string SignalR = "Microsoft.AspNetCore.SignalR.Client.dll";
         const string Zxing = "ZXingBlazor.dll";
         const string Scanner = "ReactorBlazorQRCodeScanner.dll";
