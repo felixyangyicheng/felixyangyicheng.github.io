@@ -69,7 +69,23 @@ async function onFetch(event) {
         }
     }
 
-    const response = await fetch(event.request);
+    // Note: source maps (.js.map) are deliberately NOT precached — the include
+    // list above never matches them — but they stay on disk for real-user
+    // debugging via the runtime cache.
+    let response;
+    try {
+        response = await fetch(event.request);
+    } catch (err) {
+        // Offline navigation to a route whose baked page missed the manifest
+        // cache: serve the app shell instead of the browser error page.
+        if (shouldServeIndexHtml) {
+            const shell = await caches.open(cacheName).then(cache => cache.match('index.html'));
+            if (shell) {
+                return shell;
+            }
+        }
+        throw err;
+    }
 
     if (!shouldServeIndexHtml && response.ok && response.type !== 'opaque') {
         const runtimeCache = await caches.open(runtimeCacheName);
