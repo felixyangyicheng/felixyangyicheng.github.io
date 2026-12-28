@@ -1,5 +1,6 @@
 
 @page "/domino/game/{hostId}/{numberOfPlayers:int}/{numberOfRounds:int}"
+@implements IAsyncDisposable
 <PageTitle>Domino - Game</PageTitle>
 @inject NavigationManager Navigation
 @inject IJSRuntime JSRuntime
@@ -89,6 +90,16 @@
     private async Task PlayDomino(Domino domino, bool toHead)
     {
         await _hub.SendAsync("PlayDomino", HostId, currentPlayer.ConnectionId, domino.Value1, domino.Value2, toHead);
+    }
+
+    // Release the SignalR connection when navigating away: without this every
+    // visit to the game page leaves an open hub connection behind.
+    async ValueTask IAsyncDisposable.DisposeAsync()
+    {
+        if (_hub is not null)
+        {
+            await _hub.DisposeAsync();
+        }
     }
 }
 

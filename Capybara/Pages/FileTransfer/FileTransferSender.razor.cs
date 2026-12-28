@@ -448,10 +448,17 @@ namespace Capybara.Pages.FileTransfer
             await InvokeAsync(StateHasChanged);
         }
 
-        public void Dispose()
+        public async ValueTask DisposeAsync()
         {
             _isClosePage = true;
             _objRef?.Dispose();
+            // The hub connection outlives the render tree unless disposed here;
+            // it is only created in the browser (see OnParametersSetAsync), so
+            // the prerendered build pass never reaches this with a null hub.
+            if (_hub is not null)
+            {
+                await _hub.DisposeAsync();
+            }
         }
  
     }

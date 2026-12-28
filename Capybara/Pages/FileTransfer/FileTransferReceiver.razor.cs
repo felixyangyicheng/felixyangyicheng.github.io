@@ -28,6 +28,7 @@ namespace Capybara.Pages.FileTransfer
 
             _hub = new HubConnectionBuilder()
                 .WithUrl($"{Configuration["fileshare.srv"]}/file-transfer-hub")
+                .WithAutomaticReconnect()
                 .Build();
 
             _hub.On<string>("ReceiveSenderIceCandidate", async (candidate) =>
@@ -230,7 +231,7 @@ namespace Capybara.Pages.FileTransfer
             }
         }
 
-        public void Dispose()
+        public async ValueTask DisposeAsync()
         {
             _objRef?.Dispose();
             foreach (var stream in _reassembling.Values)
@@ -238,6 +239,10 @@ namespace Capybara.Pages.FileTransfer
                 stream.Dispose();
             }
             _reassembling.Clear();
+            if (_hub is not null)
+            {
+                await _hub.DisposeAsync();
+            }
         }
     }
 }
