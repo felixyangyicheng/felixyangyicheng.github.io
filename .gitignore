@@ -14,3 +14,5 @@ riderModule.iml
 *.user
 .reasonix/
 .codegraph/
+# Personal agent-runner configuration, not part of the site
+reasonix.toml
