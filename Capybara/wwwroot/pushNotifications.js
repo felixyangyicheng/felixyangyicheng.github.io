@@ -1,12 +1,15 @@
-﻿(function () {
-    // Note: Replace with your own key pair before deploying
-    const applicationServerPublicKey = 'BAV_5pZt8iVZVQZ8mvH2tBoA8UWd6WYlnh1uD48JSS8IEjfasLvs3VL0ELTVyECwXrO5RbToVsdGUtjl5nWpMvA';
+(function () {
+    // The VAPID public key now comes from appsettings.json (AppUrls.PushVapidPublicKey)
+    // and is passed by the caller, so rotating it no longer requires editing this file.
     window.blazorPushNotifications = {
-        requestSubscription: async () => {
+        requestSubscription: async (applicationServerKey) => {
+            if (!applicationServerKey) {
+                throw new Error('requestSubscription: applicationServerKey manquant (clé VAPID).');
+            }
             const worker = await navigator.serviceWorker.getRegistration();
             const existingSubscription = await worker.pushManager.getSubscription();
             if (!existingSubscription) {
-                const newSubscription = await subscribe(worker);
+                const newSubscription = await subscribe(worker, applicationServerKey);
                 if (newSubscription) {
                     return {
                         url: newSubscription.endpoint,
@@ -18,11 +21,11 @@
         }
     };
 
-    async function subscribe(worker) {
+    async function subscribe(worker, applicationServerKey) {
         try {
             return await worker.pushManager.subscribe({
                 userVisibleOnly: true,
-                applicationServerKey: applicationServerPublicKey
+                applicationServerKey: applicationServerKey
             });
         } catch (error) {
             if (error.name === 'NotAllowedError') {

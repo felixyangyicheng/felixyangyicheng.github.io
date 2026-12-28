@@ -15,6 +15,9 @@ public sealed class AppUrls
     public required string VpicApiRoot { get; init; }
     public required string CountryCodeJsonUrl { get; init; }
 
+    /// <summary>VAPID public key used to subscribe to web push.</summary>
+    public required string PushVapidPublicKey { get; init; }
+
     /// <summary>Root for app data JSON files (races_chien.json, place_flags.json…):
     /// the local dev server in DEBUG, the deployed site otherwise.</summary>
     public required string DataFilesRoot { get; init; }
@@ -34,6 +37,7 @@ public sealed class AppUrls
             StunServer = configuration.GetRequiredValue("StunServer"),
             VpicApiRoot = configuration.GetRequiredValue("vpicApiRootPath"),
             CountryCodeJsonUrl = configuration.GetRequiredValue("countryCode"),
+            PushVapidPublicKey = configuration.GetRequiredValue("push.vapid.publicKey"),
 #if DEBUG
             DataFilesRoot = configuration.GetRequiredValue("rootPath"),
 #else

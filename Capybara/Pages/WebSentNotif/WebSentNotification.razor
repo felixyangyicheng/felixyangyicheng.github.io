@@ -3,6 +3,7 @@
 @inject IHttpClientFactory HttpClientFactory
 @inject IJSRuntime JSRuntime
 @inject ILogger<WebSentNotification> Logger
+@inject Capybara.Configuration.AppUrls Urls
 <button class="btn btn-primary" @onclick="Send">Send Notification</button>
 @code {
     protected override void OnInitialized()
@@ -14,7 +15,7 @@
         NotificationSubscription? subscription = null;
         try
         {
-            subscription = await JSRuntime.InvokeAsync<NotificationSubscription>("blazorPushNotifications.requestSubscription");
+            subscription = await JSRuntime.InvokeAsync<NotificationSubscription>("blazorPushNotifications.requestSubscription", Urls.PushVapidPublicKey);
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)
         {
