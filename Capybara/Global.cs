@@ -35,4 +35,3 @@ global using Capybara.Models.VPIC;
 global using Capybara.Services.VpicAPI;
 
 global using Color = MudBlazor.Color;
-global using Console = System.Console;

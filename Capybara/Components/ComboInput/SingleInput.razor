@@ -47,10 +47,8 @@
 
     private async Task HandleRemove(KeyboardEventArgs e, int index)
     {
-        Console.WriteLine(e.Key);
         if (index > 0 && InputValues[index]!=null && e.Key == "Backspace")
         {
-            Console.WriteLine(e.Code);
              await InputRefs[index - 1].FocusAsync();
         }
     }

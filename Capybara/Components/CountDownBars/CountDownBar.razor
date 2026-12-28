@@ -1,4 +1,5 @@
-﻿<div style="width: 100%; background-color: #e0e0e0; height: 20px; border-radius: 10px; overflow: hidden;">
+@inject ILogger<CountDownBar> Logger
+<div style="width: 100%; background-color: #e0e0e0; height: 20px; border-radius: 10px; overflow: hidden;">
     <div style="
         height: 100%;
         background-color: @GetProgressColor();
@@ -66,7 +67,7 @@
         }
         catch (Exception ex)
         {
-            System.Console.Error.WriteLine($"[CountDownBar] Timer error: {ex.Message}");
+            Logger.LogWarning(ex, "[CountDownBar] erreur du timer");
         }
     }
 

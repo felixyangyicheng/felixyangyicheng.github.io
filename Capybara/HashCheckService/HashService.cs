@@ -43,7 +43,7 @@ public class HashService : IHashService
             HashTypeEnum.MD5 => await ComputeMd5Async(data),
             HashTypeEnum.SHA1 => SHA1.HashData(data),
             HashTypeEnum.SHA256 => SHA256.HashData(data),
-            _ => throw new ArgumentOutOfRangeException(nameof(hashType), hashType, "无效的哈希类型"),
+            _ => throw new ArgumentOutOfRangeException(nameof(hashType), hashType, "Type de hachage invalide"),
         };
         return Convert.ToHexString(hash).ToLowerInvariant().ToUpperOrLower(isToUpper);
     }

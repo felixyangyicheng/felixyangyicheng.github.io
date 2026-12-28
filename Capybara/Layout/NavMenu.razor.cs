@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text.Json.Serialization;
 
 
@@ -81,7 +81,7 @@ namespace Capybara.Layout
                 // Leave the group expanded-but-empty instead of the old null, which
                 // rendered "Chargement de la documentation..." indefinitely.
                 docs = new List<DocItem>();
-                Console.WriteLine($"Erreur de chargement de la navigation Docs : {ex.Message}");
+                Logger.LogWarning(ex, "Erreur de chargement de la navigation Docs");
             }
         }
 

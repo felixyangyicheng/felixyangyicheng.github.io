@@ -2,7 +2,7 @@
 <PageTitle>Notifications</PageTitle>
 @inject IHttpClientFactory HttpClientFactory
 @inject IJSRuntime JSRuntime
-@using Console=System.Console
+@inject ILogger<WebSentNotification> Logger
 <button class="btn btn-primary" @onclick="Send">Send Notification</button>
 @code {
     protected override void OnInitialized()
@@ -18,10 +18,10 @@
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)
         {
-            Console.WriteLine($"[WebSentNotification] requestSubscription failed: {ex.Message}");
+            Logger.LogWarning($"[WebSentNotification] requestSubscription failed: {ex.Message}");
             return;
         }
-        Console.WriteLine(subscription);
+        Logger.LogInformation("Abonnement push obtenu : {SubscriptionUrl}", subscription?.Url);
         if (subscription != null)
         {
             try
@@ -30,7 +30,7 @@
             }
             catch (Exception ex)
             {
-                Console.WriteLine(ex.Message);
+                Logger.LogWarning(ex, "Échec de l'enregistrement de l'abonnement push");
             }
         }
     }
@@ -43,7 +43,7 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine(ex.Message);
+            Logger.LogWarning(ex, "Échec de l'envoi de la notification de test");
         }
     }
     protected async Task SubscribeToNotification(NotificationSubscription subscription)

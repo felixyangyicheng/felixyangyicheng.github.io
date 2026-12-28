@@ -113,7 +113,7 @@ namespace Capybara.Pages
         async Task OnClickPauseButton()
         {
             this.WriteLog("OnClickPauseButton");
-            Console.WriteLine($"Speaking is [{this.SpeechSynthesis.Speaking}]");
+            Logger.LogDebug($"SpeechSynthesis.Speaking = {this.SpeechSynthesis.Speaking}");
             if (this.SpeechSynthesis.Speaking)
             {
                 await this.SpeechSynthesis.PauseAsync();
@@ -123,7 +123,7 @@ namespace Capybara.Pages
         async Task OnClickResumeButton()
         {
             this.WriteLog("OnClickResumeButton");
-            Console.WriteLine($"Paused is [{this.SpeechSynthesis.Paused}]");
+            Logger.LogDebug($"SpeechSynthesis.Paused = {this.SpeechSynthesis.Paused}");
             if (this.SpeechSynthesis.Paused)
             {
                 await this.SpeechSynthesis.ResumeAsync();

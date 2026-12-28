@@ -1,4 +1,6 @@
+﻿
 
+using Microsoft.Extensions.Logging;
 
 namespace Capybara.Pages.FileTransfer
 {
@@ -23,7 +25,7 @@ namespace Capybara.Pages.FileTransfer
             {
                 return;
             }
-            System.Console.WriteLine($"Préparation à l'initialisation du module....");
+            Logger.LogDebug($"PrÃ©paration Ã  l'initialisation du module....");
             _objRef = DotNetObjectReference.Create(this);
 
             _hub = new HubConnectionBuilder()
@@ -33,7 +35,7 @@ namespace Capybara.Pages.FileTransfer
 
             _hub.On<string>("ReceiveSenderIceCandidate", async (candidate) =>
             {
-                System.Console.WriteLine("Reception des informations sur le candidat de l'émetteur");
+                Logger.LogDebug("Reception des informations sur le candidat de l'Ã©metteur");
                 await InvokeAsync(StateHasChanged);
                 try
                 {
@@ -41,14 +43,14 @@ namespace Capybara.Pages.FileTransfer
                 }
                 catch (Exception ex) when (ex is JSException or JSDisconnectedException)
                 {
-                    System.Console.WriteLine($"[FileTransferReceiver] receiveIceCandidate failed: {ex.Message}");
+                    Logger.LogDebug($"[FileTransferReceiver] receiveIceCandidate failed: {ex.Message}");
                     throw;
                 }
             });
 
             _hub.On<string>("ReceiveOffer", async (offer) =>
             {
-                System.Console.WriteLine("Réception de l'instruction de demande de canal réseau");
+                Logger.LogDebug("RÃ©ception de l'instruction de demande de canal rÃ©seau");
                 await InvokeAsync(StateHasChanged);
                 try
                 {
@@ -56,13 +58,13 @@ namespace Capybara.Pages.FileTransfer
                 }
                 catch (Exception ex) when (ex is JSException or JSDisconnectedException)
                 {
-                    System.Console.WriteLine($"[FileTransferReceiver] createReceiverConnection failed: {ex.Message}");
+                    Logger.LogDebug($"[FileTransferReceiver] createReceiverConnection failed: {ex.Message}");
                     throw;
                 }
             });
             _hub.On("ReceiveSwitchConnectionType", async () =>
             {
-                //Basculer en mode de transfert intermédiaire via le serveur
+                //Basculer en mode de transfert intermÃ©diaire via le serveur
                 _connectionType = ConnectionTypeEnum.ServiceRelay;
                 await InvokeAsync(StateHasChanged);
             });
@@ -86,7 +88,7 @@ namespace Capybara.Pages.FileTransfer
             }
             catch (Exception ex) when (ex is JSException or JSDisconnectedException)
             {
-                System.Console.WriteLine($"[FileTransferReceiver] initialization failed: {ex.Message}");
+                Logger.LogDebug($"[FileTransferReceiver] initialization failed: {ex.Message}");
                 throw;
             }
 
@@ -102,17 +104,17 @@ namespace Capybara.Pages.FileTransfer
         [JSInvokable]
         public async Task SendIceCandidateToServer(string candidate)
         {
-            System.Console.WriteLine("Prêt à envoyer les informations du candidat....");
+            Logger.LogDebug("PrÃªt Ã  envoyer les informations du candidat....");
             var result = await _hub.InvokeAsync<string>("SendReceiverIceCandidate", candidate);
-            System.Console.WriteLine($"Réponse du serveur:{result}");
+            Logger.LogDebug($"RÃ©ponse du serveur:{result}");
         }
 
         [JSInvokable]
         public async Task SendAnswerToServer(string answer)
         {
-            System.Console.WriteLine("Prêt à envoyer l'instruction de réponse du canal réseau....");
+            Logger.LogDebug("PrÃªt Ã  envoyer l'instruction de rÃ©ponse du canal rÃ©seau....");
             var result = await _hub.InvokeAsync<string>("SendAnswer", answer);
-            System.Console.WriteLine($"Réponse du serveur:{result}");
+            Logger.LogDebug($"RÃ©ponse du serveur:{result}");
             await InvokeAsync(StateHasChanged);
         }
 
@@ -208,7 +210,7 @@ namespace Capybara.Pages.FileTransfer
             var sha1 = await HashServiceFactory.Create(HashTypeEnum.SHA1).ComputeHashAsync(file.FileContext, false);
             if (file.SHA1 != sha1)
             {
-                file.Message = "Échec de la vérification du fichier";
+                file.Message = "Ã‰chec de la vÃ©rification du fichier";
                 file.Succeed = false;
             }
             else
@@ -226,7 +228,7 @@ namespace Capybara.Pages.FileTransfer
             }
             catch (Exception ex) when (ex is JSException or JSDisconnectedException)
             {
-                System.Console.WriteLine($"[FileTransferReceiver] saveToFileWithBufferAndName failed: {ex.Message}");
+                Logger.LogDebug($"[FileTransferReceiver] saveToFileWithBufferAndName failed: {ex.Message}");
                 throw;
             }
         }
