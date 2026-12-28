@@ -16,3 +16,5 @@ riderModule.iml
 .codegraph/
 # Personal agent-runner configuration, not part of the site
 reasonix.toml
+# local monitoring scripts
+.dsh-tools/
