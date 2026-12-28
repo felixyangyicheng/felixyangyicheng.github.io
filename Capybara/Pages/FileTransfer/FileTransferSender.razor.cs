@@ -33,27 +33,6 @@ namespace Capybara.Pages.FileTransfer
         protected ElementReference UploadElement { get; set; }
         protected InputFile? inputFile { get; set; }
 
-
-        protected class UploadModel
-        {
-            public int Progress { get; set; } = 0;
-            public bool Uploaded { get; set; } = false;
-            public bool Deleted { get; set; }
-
-            public string Name { get; set; } = "";
-
-            public DateTimeOffset LastModified { get; set; }
-
-            public long Size { get; set; }
-
-            public string ContentType { get; set; } = "";
-            public byte[] Content { get; set; } = [];
-
-        }
-
-      
-
-
         protected override async Task OnParametersSetAsync()
         {
             await base.OnInitializedAsync();
@@ -157,40 +136,45 @@ namespace Capybara.Pages.FileTransfer
             }
         }
 
+        // Single unified file-loading path (the old OnSubmit / OnUploadReadStreamAsync
+        // pair duplicated the logic, and OnUploadReadStreamAsync was never referenced;
+        // UploadModel was dead too). Files load sequentially on purpose: every file is
+        // held fully in memory, so concurrent reads of multiple large files spike the
+        // WASM heap.
         protected async Task OnChange(InputFileChangeEventArgs e)
         {
-
-            var fileList = e.GetMultipleFiles(e.FileCount);
-    
-            var tasks = fileList.Select(async f => await OnSubmit(f));
-            await Task.WhenAll(tasks);
+            foreach (var file in e.GetMultipleFiles(e.FileCount))
+            {
+                await LoadFileAsync(file);
+            }
         }
 
-        protected async Task OnSubmit(IBrowserFile efile)
-        {
-            await LoadingAsync("Traitement du fichier en cours...");
+        private const long MaxFileSize = 100_000_000;
 
-            if (efile == null) return;
+        protected async Task LoadFileAsync(IBrowserFile efile)
+        {
+            if (efile.Size >= MaxFileSize)
+            {
+                Snackbar.Add($"La taille du fichier {efile.Name} dépasse la limite du système ({MaxFileSize / 1_000_000} Mo)", Severity.Warning);
+                return;
+            }
+
+            await LoadingAsync("Traitement du fichier en cours...");
 
             var file = new FileTransferInfo();
             file.FileName = efile.Name;
-            var ms = new MemoryStream();
-            // await efile.OpenReadStream(512000 * 1000).CopyToAsync(ms);
-            // var buffer = ms.ToArray();
             var buffer = new byte[1024 * 512];
-
-
 
             file.UploadProgress = 0;
 
             int count;
-            int totalCount = 0;
-            using var stream = efile.OpenReadStream(512000*1000);
+            long totalCount = 0;
+            using var stream = efile.OpenReadStream(MaxFileSize);
             var finalBuffer = new byte[stream.Length];
 
             while ((count = await stream.ReadAsync(buffer, 0, buffer.Length)) != 0)
             {
-                Buffer.BlockCopy(buffer, 0, finalBuffer, totalCount, count);
+                Buffer.BlockCopy(buffer, 0, finalBuffer, (int)totalCount, count);
                 totalCount += count;
                 file.UploadProgress = (int)(totalCount * 100.0 / stream.Length);
                 // Throttle: one render per whole percent instead of one per 512 KB read.
@@ -201,13 +185,12 @@ namespace Capybara.Pages.FileTransfer
                 }
             }
 
-            // BUGFIX: `buffer` is the 512 KB read buffer (last chunk only);
-            // `finalBuffer` holds the whole file.
             file.FileContext = finalBuffer;
             file.FileSize = finalBuffer.Length;
             var hashService = HashServiceFactory.Create(HashTypeEnum.SHA1);
             file.SHA1 = await hashService.ComputeHashAsync(finalBuffer, false);
             _files.Add(file);
+            Snackbar.Add($"{file.FileName} ajouté", Severity.Info);
             StateHasChanged();
 
             await LoadingCompletedAsync();
@@ -244,32 +227,6 @@ namespace Capybara.Pages.FileTransfer
             await InvokeAsync(StateHasChanged);
         }
 
-        protected async Task OnUploadReadStreamAsync(IBrowserFile f)
-        {
-            long maxFileSize = 100000000;
-            if (f.Size >= maxFileSize)
-            {
-                var options = new DialogOptions()
-                {
-                    NoHeader = true
-                };
-                var parameters = new DialogParameters();
-                parameters.Add("ContentText", $"La taille du fichier {f.Name} dépasse la limite du système");
-				await Dialog.ShowAsync<DialogOk>("Avertissement", parameters, options);
-                return;
-            }
-            var file = new FileTransferInfo();
-            file.FileName = f.Name;
-            var ms = new MemoryStream();
-            await f.OpenReadStream(maxFileSize).CopyToAsync(ms);
-            var buffer = ms.ToArray();
-            file.FileContext = buffer;
-            file.FileSize = buffer.Length;
-            var hashService = HashServiceFactory.Create(HashTypeEnum.SHA1);
-            file.SHA1 = await hashService.ComputeHashAsync(buffer, false);
-            _files.Add(file);
-            Snackbar.Add($"{file.FileName} ajouté", Severity.Info);
-        }
         private async Task SendFileAsync(string fileName)
         {
             var file = _files.First(x => x.FileName == fileName);
