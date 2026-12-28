@@ -1,4 +1,4 @@
-﻿using Capybara.Models.Enums;
+using Capybara.Models.Enums;
 
 namespace Capybara.Models;
 internal class FileTransferInfo : FileMetadata
@@ -14,6 +14,6 @@ internal class FileTransferInfo : FileMetadata
 internal class FileMetadata
 {
     public string FileName { get; set; } = null!;
-    public string SHA1 { get; set; } = null!;
+    public string Checksum { get; set; } = null!;
     public int FileSize { get; set; }
 }

@@ -151,7 +151,7 @@ namespace Capybara.Pages.FileTransfer
             // BUGFIX: chunks arrive one at a time (WebRTC datachannel is fed 16 KB
             // blocks by file-transfer.js; the SignalR relay forwards the same 16 KB
             // blocks). `file.FileContext = chunk` kept only the LAST chunk, so every
-            // file over 16 KB ended up truncated and failed its SHA1 check. Chunks
+            // file over 16 KB ended up truncated and failed its checksum. Chunks
             // are now accumulated per file until the "sent" signal completes it.
             _reassembling[file] = new MemoryStream();
             _lastRenderedPercent = -1; // new file: restart the render throttle
@@ -207,8 +207,8 @@ namespace Capybara.Pages.FileTransfer
                 stream.Dispose();
             }
             file.State = FileTransferStateEnum.Sent;
-            var sha1 = await HashServiceFactory.Create(HashTypeEnum.SHA1).ComputeHashAsync(file.FileContext, false);
-            if (file.SHA1 != sha1)
+            var checksum = await HashServiceFactory.Create(HashTypeEnum.SHA256).ComputeHashAsync(file.FileContext, false);
+            if (file.Checksum != checksum)
             {
                 file.Message = "Échec de la vérification du fichier";
                 file.Succeed = false;

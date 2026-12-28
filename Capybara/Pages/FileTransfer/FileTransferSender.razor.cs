@@ -189,8 +189,8 @@ namespace Capybara.Pages.FileTransfer
 
             file.FileContext = finalBuffer;
             file.FileSize = finalBuffer.Length;
-            var hashService = HashServiceFactory.Create(HashTypeEnum.SHA1);
-            file.SHA1 = await hashService.ComputeHashAsync(finalBuffer, false);
+            var hashService = HashServiceFactory.Create(HashTypeEnum.SHA256);
+            file.Checksum = await hashService.ComputeHashAsync(finalBuffer, false);
             _files.Add(file);
             Snackbar.Add($"{file.FileName} ajouté", Severity.Info);
             StateHasChanged();
