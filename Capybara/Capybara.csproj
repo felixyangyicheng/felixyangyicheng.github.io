@@ -2,6 +2,13 @@
 
     <PropertyGroup>
         <TargetFramework>net11.0</TargetFramework>
+        <!-- Hard-pin the runtime framework version: the browser-wasm section of
+             packages.lock.json is empty, so managed runtime assemblies resolve by
+             SDK band while the wasm-tools workload ships 11.0.1 native/AOT packs.
+             Mixing 11.0.0 assemblies with 11.0.1 native binaries crashes every
+             startup (AOT: wasm 'null function'; interpreted: assert in
+             AppContext.Setup) — this MUST match the installed runtime packs. -->
+        <RuntimeFrameworkVersion>11.0.1</RuntimeFrameworkVersion>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>       
         <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
@@ -50,17 +57,16 @@
 		<PackageReference Include="BlazorWasmPreRendering.Build" Version="11.0.0" PrivateAssets="all" />
     </ItemGroup>
 	<ItemGroup>
-		<!-- Assemblies downloaded on demand instead of at startup. The matching URL
-		     paths are mapped in Services/LazyLoader.cs and wired through the Router
-		     in App.razor. Charts, QR scanning, SignalR hubs, calendar and speech
-		     synthesis are only needed on a few routes. -->
-		<BlazorWebAssemblyLazyLoad Include="Blazor-ApexCharts.dll" />
-		<BlazorWebAssemblyLazyLoad Include="Microsoft.AspNetCore.SignalR.Client.dll" />
-		<BlazorWebAssemblyLazyLoad Include="ZXingBlazor.dll" />
-		<BlazorWebAssemblyLazyLoad Include="ReactorBlazorQRCodeScanner.dll" />
-		<BlazorWebAssemblyLazyLoad Include="Heron.MudCalendar.dll" />
-		<BlazorWebAssemblyLazyLoad Include="Toolbelt.Blazor.SpeechSynthesis.dll" />
-	</ItemGroup>
+		<!-- NO BlazorWebAssemblyLazyLoad assemblies (removed 2026-12-28): the Router's
+                     startup route-table scan calls Assembly.GetExportedTypes() on the main
+                     assembly, and public page types here inherit from Heron.MudCalendar base
+                     classes - with package assemblies deferred, the scan throws
+                     ReflectionTypeLoadException and the app never boots on ANY route
+                     (AOT builds surface it as a wasm 'null function' trap).
+                     Lazy routes are only safe once the lazy pages live in their own class
+                     library (download-then-route); until then everything is eager.
+                     ApexCharts' ~1.4 MB JS is still dynamic-imported per chart render. -->
+        </ItemGroup>
   <ItemGroup>
     <ServiceWorker Include="wwwroot\service-worker.js" PublishedContent="wwwroot\service-worker.published.js" />
   </ItemGroup>

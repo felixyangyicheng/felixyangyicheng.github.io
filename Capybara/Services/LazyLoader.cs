@@ -75,50 +75,12 @@ public class LazyLoader
     internal static string[] AssembliesFor(string path)
     {
         path = path.Trim('/');
-        const string SignalR = "Microsoft.AspNetCore.SignalR.Client.dll";
-        const string Zxing = "ZXingBlazor.dll";
-        const string Scanner = "ReactorBlazorQRCodeScanner.dll";
-        const string Charts = "Blazor-ApexCharts.dll";
-        const string Calendar = "Heron.MudCalendar.dll";
-        const string Speech = "Toolbelt.Blazor.SpeechSynthesis.dll";
-
-        var list = new List<string>();
-
-        if (path.StartsWith("file-transfer", StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith("CodeScan", StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith("domino", StringComparison.OrdinalIgnoreCase))
-        {
-            list.Add(SignalR);
-        }
-
-        if (path.StartsWith("file-transfer", StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith("CodeScan", StringComparison.OrdinalIgnoreCase))
-        {
-            list.Add(Zxing);
-            list.Add(Scanner);
-        }
-
-        // BUGFIX: compare case-insensitively. The nav links (and the prerendered
-        // pages) use lowercase paths like /guessbreed, while the route templates
-        // say /GuessBreed — an exact case-sensitive match silently skipped the
-        // preload and the first chart render threw a TypeLoadException.
-        var normalized = path.ToLowerInvariant();
-
-        if (normalized is "chart" or "countriesquiz" or "guessbreed")
-        {
-            list.Add(Charts);
-        }
-
-        if (normalized is "calendar" or "makeappointment")
-        {
-            list.Add(Calendar);
-        }
-
-        if (path.StartsWith("SpeechSynthesis", StringComparison.OrdinalIgnoreCase))
-        {
-            list.Add(Speech);
-        }
-
-        return list.ToArray();
+        // Empty for now (2026-12-28): every package assembly ships eager. The
+        // Router's startup route-table scan reflects over Capybara's public
+        // types, which derive from Heron.MudCalendar/MudBlazor bases — deferring
+        // any referenced assembly makes that scan throw and the app never boots
+        // on ANY route (see the note in Capybara.csproj). This stays as the
+        // tested hook for when lazy pages move into their own class library.
+        return [];
     }
 }
