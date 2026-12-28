@@ -1,7 +1,8 @@
-﻿@page "/tutos/{TypeName}/{MarkDownName}"
+@page "/tutos/{TypeName}/{MarkDownName}"
 <PageTitle>Documentation</PageTitle>
 @inject Capybara.Configuration.AppUrls Urls
 @inject MarkdownCacheService MarkdownCache
+@inject ILogger<DocComponent> Logger
 
 <MudContainer>
     @if (Loading)
@@ -34,21 +35,37 @@
     protected override async Task OnParametersSetAsync()
     {
         // Le HTML rendu est mis en cache par URL (MarkdownCacheService) :
-        // plus de re-tÃ©lÃ©chargement ni re-analyse Markdig Ã  chaque navigation.
+        // plus de re-téléchargement ni re-analyse Markdig à chaque navigation.
         if (!string.IsNullOrEmpty(TypeName) && !string.IsNullOrEmpty(MarkDownName))
         {
             Loading = true;
             ErrorMessage = null;
             try
             {
-                var url = "{Urls.DocsRoot}/{TypeName}/{MarkDownName}.md";
+                // Les paramètres viennent de l'URL : on refuse tout ce qui n'est
+                // pas un slug de document (points, slashes, «..»…) pour ne pas
+                // transformer n'importe quelle saisie en requête arbitraire.
+                if (!IsSafeSlug(TypeName) || !IsSafeSlug(MarkDownName))
+                {
+                    ErrorMessage = $"Nom de document invalide : {TypeName}/{MarkDownName}.";
+                    return;
+                }
+
+                var url = $"{Urls.DocsRoot}/{TypeName}/{MarkDownName}.md";
                 HtmlString = await MarkdownCache.GetHtmlAsync(url);
             }
             catch (HttpRequestException ex)
             {
                 // Un document manquant (404) ne doit pas faire planter la page :
-                // on affiche un message au lieu d'une exception non gÃ©rÃ©e.
+                // on affiche un message au lieu d'une exception non gérée.
                 ErrorMessage = $"Document introuvable : {TypeName}/{MarkDownName} ({ex.Message}).";
+            }
+            catch (Exception ex)
+            {
+                // Toute autre panne (URI malformée, erreur réseau brute) suit le
+                // même chemin convivial plutôt que le blazor-error-ui.
+                Logger.LogWarning(ex, "Échec du chargement du document {TypeName}/{MarkDownName}", TypeName, MarkDownName);
+                ErrorMessage = $"Le document {TypeName}/{MarkDownName} n'a pas pu être chargé ({ex.Message}).";
             }
             finally
             {
@@ -56,4 +73,7 @@
             }
         }
     }
+
+    private static bool IsSafeSlug(string? value) =>
+        value is { Length: > 0 } && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 }

@@ -1,4 +1,4 @@
-﻿@page "/domino/create"
+@page "/domino/create"
 <PageTitle>Domino - Create Room</PageTitle>
 
 @inject NavigationManager NavigationManager
@@ -12,7 +12,7 @@
                   >
             <MudCard Class="mt-10">
                 <MudCardContent>
-                    <MudText Style="text-align: center;" Typo="Typo.body2">CrÃ©er une salle de jeuï¼Ÿ</MudText>
+                    <MudText Style="text-align: center;" Typo="Typo.body2">Créer une salle de jeu？</MudText>
                     <MudInputString @bind-Text="HostId" HelperText="Host Name"></MudInputString>
                     <MudNumericField @bind-Value="NumberOfPlayers" HelperText="How many players?"></MudNumericField>
                     <MudNumericField @bind-Value="NumberOfRounds" HelperText="How many rounds?"></MudNumericField>
@@ -20,18 +20,18 @@
                 <MudCardActions>
                     <MudButton Style="text-align: center;" Variant="Variant.Text" FullWidth
                                Color="MudBlazor.Color.Info"
-                               OnClick="@(async () => await GotoSenderPageAsync())">CrÃ©er une salle</MudButton>
+                               OnClick="@(async () => await GotoSenderPageAsync())">Créer une salle</MudButton>
                 </MudCardActions>
             </MudCard>
 
             <MudCard Class="mt-5">
                 <MudCardContent>
-                    <MudText Style="text-align: center;" Typo="Typo.body2">En attente de rÃ©ception du fichierï¼Ÿ</MudText>
+                    <MudText Style="text-align: center;" Typo="Typo.body2">En attente de réception du fichier？</MudText>
                 </MudCardContent>
                 <MudCardActions>
 
                     <MudTextField Style="text-align: center;" T="string"
-                                  Label="NÂ° de connexion"
+                                  Label="N° de connexion"
                                   Variant="Variant.Outlined"
                                   Adornment="Adornment.End"
                                   AdornmentIcon="@Icons.Material.Filled.JoinInner"

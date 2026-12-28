@@ -1,4 +1,4 @@
-﻿
+
 
 using Microsoft.Extensions.Logging;
 
@@ -25,7 +25,7 @@ namespace Capybara.Pages.FileTransfer
             {
                 return;
             }
-            Logger.LogDebug($"PrÃ©paration Ã  l'initialisation du module....");
+            Logger.LogDebug($"Préparation à l'initialisation du module....");
             _objRef = DotNetObjectReference.Create(this);
 
             _hub = new HubConnectionBuilder()
@@ -35,7 +35,7 @@ namespace Capybara.Pages.FileTransfer
 
             _hub.On<string>("ReceiveSenderIceCandidate", async (candidate) =>
             {
-                Logger.LogDebug("Reception des informations sur le candidat de l'Ã©metteur");
+                Logger.LogDebug("Reception des informations sur le candidat de l'émetteur");
                 await InvokeAsync(StateHasChanged);
                 try
                 {
@@ -50,7 +50,7 @@ namespace Capybara.Pages.FileTransfer
 
             _hub.On<string>("ReceiveOffer", async (offer) =>
             {
-                Logger.LogDebug("RÃ©ception de l'instruction de demande de canal rÃ©seau");
+                Logger.LogDebug("Réception de l'instruction de demande de canal réseau");
                 await InvokeAsync(StateHasChanged);
                 try
                 {
@@ -64,7 +64,7 @@ namespace Capybara.Pages.FileTransfer
             });
             _hub.On("ReceiveSwitchConnectionType", async () =>
             {
-                //Basculer en mode de transfert intermÃ©diaire via le serveur
+                //Basculer en mode de transfert intermédiaire via le serveur
                 _connectionType = ConnectionTypeEnum.ServiceRelay;
                 await InvokeAsync(StateHasChanged);
             });
@@ -104,17 +104,17 @@ namespace Capybara.Pages.FileTransfer
         [JSInvokable]
         public async Task SendIceCandidateToServer(string candidate)
         {
-            Logger.LogDebug("PrÃªt Ã  envoyer les informations du candidat....");
+            Logger.LogDebug("Prêt à envoyer les informations du candidat....");
             var result = await _hub.InvokeAsync<string>("SendReceiverIceCandidate", candidate);
-            Logger.LogDebug($"RÃ©ponse du serveur:{result}");
+            Logger.LogDebug($"Réponse du serveur:{result}");
         }
 
         [JSInvokable]
         public async Task SendAnswerToServer(string answer)
         {
-            Logger.LogDebug("PrÃªt Ã  envoyer l'instruction de rÃ©ponse du canal rÃ©seau....");
+            Logger.LogDebug("Prêt à envoyer l'instruction de réponse du canal réseau....");
             var result = await _hub.InvokeAsync<string>("SendAnswer", answer);
-            Logger.LogDebug($"RÃ©ponse du serveur:{result}");
+            Logger.LogDebug($"Réponse du serveur:{result}");
             await InvokeAsync(StateHasChanged);
         }
 
@@ -210,7 +210,7 @@ namespace Capybara.Pages.FileTransfer
             var sha1 = await HashServiceFactory.Create(HashTypeEnum.SHA1).ComputeHashAsync(file.FileContext, false);
             if (file.SHA1 != sha1)
             {
-                file.Message = "Ã‰chec de la vÃ©rification du fichier";
+                file.Message = "Échec de la vérification du fichier";
                 file.Succeed = false;
             }
             else

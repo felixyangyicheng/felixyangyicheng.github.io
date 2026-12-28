@@ -1,4 +1,4 @@
-﻿
+
 
 using Capybara.Configuration;
 
@@ -6,7 +6,7 @@ namespace Capybara.Pages.GuessDogBreed
 {
 	public partial class GuessDogBreedPage
 	{
-		#region Injection DÃ©pendance
+		#region Injection Dépendance
 
 		[Inject, NotNull] IDialogService? DialogService { get; set; }
 		[Inject, NotNull] AppUrls? Urls { get; set; }

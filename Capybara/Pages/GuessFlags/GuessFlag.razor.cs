@@ -1,4 +1,4 @@
-﻿using System.Timers;
+using System.Timers;
 
 using Capybara.Configuration;
 
@@ -116,7 +116,7 @@ namespace Capybara.Pages.GuessFlags
         {
             CurrentStreak = 0;
             Lives--;
-            LastFeedback = $"PassÃ©: {RegionToGuess.Region}";
+            LastFeedback = $"Passé: {RegionToGuess.Region}";
             LastFeedbackSeverity = Severity.Warning;
             await CompleteCurrentRound(false);
         }
@@ -175,7 +175,7 @@ namespace Capybara.Pages.GuessFlags
                 StopTimer();
                 CurrentStreak = 0;
                 Lives--;
-                LastFeedback = $"Temps Ã©coulÃ©: {RegionToGuess.Region}";
+                LastFeedback = $"Temps écoulé: {RegionToGuess.Region}";
                 LastFeedbackSeverity = Severity.Error;
                 await CompleteCurrentRound(false);
                 return;
@@ -183,7 +183,7 @@ namespace Capybara.Pages.GuessFlags
 
             // No per-second re-render: the page does not display the countdown
             // (SecondsLeft only feeds the score), so re-rendering the whole page
-            // â€” flag image, input boxes, viewed-flags list â€” every second was
+            // — flag image, input boxes, viewed-flags list — every second was
             // wasted work. A render still happens when the round ends.
         }
 
@@ -236,7 +236,7 @@ namespace Capybara.Pages.GuessFlags
 
             if (first == default)
             {
-                return $"RÃ©ponse en {answer.Length} caractÃ¨res.";
+                return $"Réponse en {answer.Length} caractères.";
             }
 
             return $"Commence par '{char.ToUpper(first)}' et contient {length} lettres/chiffres.";

@@ -1,4 +1,4 @@
-﻿@page "/file-transfer"
+@page "/file-transfer"
 <PageTitle>File Transfer</PageTitle>
 @using System.Diagnostics.CodeAnalysis
 @using ReactorBlazorQRCodeScanner
@@ -13,23 +13,23 @@
                   >
             <MudCard Class="mt-10">
                 <MudCardContent>
-                    <MudText Style="text-align: center;" Typo="Typo.body2">PrÃªt Ã  envoyer un fichierï¼Ÿ</MudText>
+                    <MudText Style="text-align: center;" Typo="Typo.body2">Prêt à envoyer un fichier？</MudText>
                 </MudCardContent>
                 <MudCardActions>
                     <MudButton Style="text-align: center;" Variant="Variant.Text" FullWidth
                                Color="MudBlazor.Color.Info"
-                               OnClick="@(async () => await GotoSenderPageAsync())">CrÃ©er une salle</MudButton>
+                               OnClick="@(async () => await GotoSenderPageAsync())">Créer une salle</MudButton>
                 </MudCardActions>
             </MudCard>
 
             <MudCard Class="mt-5">
                 <MudCardContent>
-                    <MudText Style="text-align: center;" Typo="Typo.body2">En attente de rÃ©ception du fichierï¼Ÿ</MudText>
+                    <MudText Style="text-align: center;" Typo="Typo.body2">En attente de réception du fichier？</MudText>
                 </MudCardContent>
                 <MudCardActions>
 
                     <MudTextField Style="text-align: center;" T="string"
-                                  Label="NÂ° de connexion"
+                                  Label="N° de connexion"
                                   Variant="Variant.Outlined"
                                   Adornment="Adornment.End"
                                   AdornmentIcon="@Icons.Material.Filled.JoinInner"
