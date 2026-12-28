@@ -1,6 +1,6 @@
-@page "/tutos/{TypeName}/{MarkDownName}"
+﻿@page "/tutos/{TypeName}/{MarkDownName}"
 <PageTitle>Documentation</PageTitle>
-@inject IConfiguration _configuration
+@inject Capybara.Configuration.AppUrls Urls
 @inject MarkdownCacheService MarkdownCache
 
 <MudContainer>
@@ -34,20 +34,20 @@
     protected override async Task OnParametersSetAsync()
     {
         // Le HTML rendu est mis en cache par URL (MarkdownCacheService) :
-        // plus de re-téléchargement ni re-analyse Markdig à chaque navigation.
+        // plus de re-tÃ©lÃ©chargement ni re-analyse Markdig Ã  chaque navigation.
         if (!string.IsNullOrEmpty(TypeName) && !string.IsNullOrEmpty(MarkDownName))
         {
             Loading = true;
             ErrorMessage = null;
             try
             {
-                var url = $"{_configuration["raw.githubusercontent.master"]}/{TypeName}/{MarkDownName}.md";
+                var url = "{Urls.DocsRoot}/{TypeName}/{MarkDownName}.md";
                 HtmlString = await MarkdownCache.GetHtmlAsync(url);
             }
             catch (HttpRequestException ex)
             {
                 // Un document manquant (404) ne doit pas faire planter la page :
-                // on affiche un message au lieu d'une exception non gérée.
+                // on affiche un message au lieu d'une exception non gÃ©rÃ©e.
                 ErrorMessage = $"Document introuvable : {TypeName}/{MarkDownName} ({ex.Message}).";
             }
             finally

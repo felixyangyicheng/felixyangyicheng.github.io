@@ -1,10 +1,12 @@
-using System.Timers;
+﻿using System.Timers;
+
+using Capybara.Configuration;
 
 namespace Capybara.Pages.GuessFlags
 {
     public partial class GuessFlag : IDisposable
     {
-        [Inject, NotNull] IConfiguration? configuration { get; set; }
+        [Inject, NotNull] AppUrls? Urls { get; set; }
 
         [NotNull]
         public List<FlagModel>? regionAndFlags { get; set; } = new();
@@ -46,11 +48,7 @@ namespace Capybara.Pages.GuessFlags
 
         protected override async Task OnInitializedAsync()
         {
-#if DEBUG
-            string rootPath = configuration.GetValue<string>("rootPath") ?? throw new ArgumentNullException(nameof(rootPath));
-#else
-            string rootPath = configuration.GetValue<string>("githubLink") ?? throw new ArgumentNullException(nameof(rootPath));
-#endif
+            string rootPath = Urls.DataFilesRoot;
             regionAndFlags = await _httpClient.GetFromJsonAsync<List<FlagModel>>($"{rootPath}/place_flags.json") ?? new();
             IsLoading = false;
             await base.OnInitializedAsync();
@@ -118,7 +116,7 @@ namespace Capybara.Pages.GuessFlags
         {
             CurrentStreak = 0;
             Lives--;
-            LastFeedback = $"Passé: {RegionToGuess.Region}";
+            LastFeedback = $"PassÃ©: {RegionToGuess.Region}";
             LastFeedbackSeverity = Severity.Warning;
             await CompleteCurrentRound(false);
         }
@@ -177,7 +175,7 @@ namespace Capybara.Pages.GuessFlags
                 StopTimer();
                 CurrentStreak = 0;
                 Lives--;
-                LastFeedback = $"Temps écoulé: {RegionToGuess.Region}";
+                LastFeedback = $"Temps Ã©coulÃ©: {RegionToGuess.Region}";
                 LastFeedbackSeverity = Severity.Error;
                 await CompleteCurrentRound(false);
                 return;
@@ -185,7 +183,7 @@ namespace Capybara.Pages.GuessFlags
 
             // No per-second re-render: the page does not display the countdown
             // (SecondsLeft only feeds the score), so re-rendering the whole page
-            // — flag image, input boxes, viewed-flags list — every second was
+            // â€” flag image, input boxes, viewed-flags list â€” every second was
             // wasted work. A render still happens when the round ends.
         }
 
@@ -238,7 +236,7 @@ namespace Capybara.Pages.GuessFlags
 
             if (first == default)
             {
-                return $"Réponse en {answer.Length} caractères.";
+                return $"RÃ©ponse en {answer.Length} caractÃ¨res.";
             }
 
             return $"Commence par '{char.ToUpper(first)}' et contient {length} lettres/chiffres.";

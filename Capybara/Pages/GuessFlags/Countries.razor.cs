@@ -1,6 +1,8 @@
 ﻿using Capybara.Components.Charts;
 using static System.Net.WebRequestMethods;
 
+using Capybara.Configuration;
+
 namespace Capybara.Pages.GuessFlags
 {
     public partial class Countries
@@ -8,7 +10,7 @@ namespace Capybara.Pages.GuessFlags
         #region DI
         [Inject, NotNull] IDialogService? DialogService { get; set; }
 
-        [Inject, NotNull] IConfiguration? configuration { get; set; }
+        [Inject, NotNull] AppUrls? Urls { get; set; }
 
         #endregion
         #region Properties
@@ -36,9 +38,9 @@ namespace Capybara.Pages.GuessFlags
 
         protected override async Task OnInitializedAsync()
         {
-            string path = configuration.GetValue<string>("countryCode") ?? throw new ArgumentNullException(nameof(path));
+            string path = Urls.CountryCodeJsonUrl;
             json = await _httpClient.GetStringAsync($"{path}");
-            // 国家列表只需要在 JSON 加载后初始化一次，避免每次参数刷新都重建列表并影响输入框焦点。
+            // å›½å®¶åˆ—è¡¨åªéœ€è¦åœ¨ JSON åŠ è½½åŽåˆå§‹åŒ–ä¸€æ¬¡ï¼Œé¿å…æ¯æ¬¡å‚æ•°åˆ·æ–°éƒ½é‡å»ºåˆ—è¡¨å¹¶å½±å“è¾“å…¥æ¡†ç„¦ç‚¹ã€‚
             InitializeCountries();
             await base.OnInitializedAsync();
         }
@@ -54,7 +56,7 @@ namespace Capybara.Pages.GuessFlags
         private void InitializeCountries()
         {
             countryDict = JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? throw new ArgumentNullException("json null");
-            // 清空后再填充，防止重新初始化时出现重复国家。
+            // æ¸…ç©ºåŽå†å¡«å……ï¼Œé˜²æ­¢é‡æ–°åˆå§‹åŒ–æ—¶å‡ºçŽ°é‡å¤å›½å®¶ã€‚
             countryAndFlags.Clear();
 
             foreach (var kvp in countryDict)

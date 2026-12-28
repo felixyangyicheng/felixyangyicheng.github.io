@@ -14,10 +14,10 @@ public class MakerService : IMakerService
     #endregion
 
     #region contructor
-    public MakerService(IConfiguration configuration, HttpClient httpClient) 
+    public MakerService(Capybara.Configuration.AppUrls urls, HttpClient httpClient) 
     {       
         _httpClient = httpClient;
-        VpicAPI = configuration.GetValue<string>("vpicApiRootPath") ?? throw new ArgumentNullException(nameof(VpicAPI));
+        VpicAPI = urls.VpicApiRoot;
     }
     #endregion
 

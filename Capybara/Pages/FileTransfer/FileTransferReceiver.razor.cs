@@ -29,7 +29,7 @@ namespace Capybara.Pages.FileTransfer
             _objRef = DotNetObjectReference.Create(this);
 
             _hub = new HubConnectionBuilder()
-                .WithUrl($"{Configuration["fileshare.srv"]}/file-transfer-hub")
+                .WithUrl($"{Urls.FileShareServer}/file-transfer-hub")
                 .WithAutomaticReconnect()
                 .Build();
 
@@ -84,7 +84,7 @@ namespace Capybara.Pages.FileTransfer
             await _hub.StartAsync();
             try
             {
-                await JSRuntime.InvokeVoidAsync("initialization", _objRef, Configuration["StunServer"]);
+                await JSRuntime.InvokeVoidAsync("initialization", _objRef, Urls.StunServer);
             }
             catch (Exception ex) when (ex is JSException or JSDisconnectedException)
             {

@@ -1,3 +1,4 @@
+using Capybara.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Capybara.Startup;
@@ -19,6 +20,9 @@ public static class AppStartup
     public static void AddAppServices(this IServiceCollection services)
     {
         services.AddPWAUpdater();
+
+        // Typed view over the appsettings URL keys; fails fast on missing values.
+        services.AddSingleton(sp => AppUrls.FromConfiguration(sp.GetRequiredService<IConfiguration>()));
 
         services.AddSingleton<HashServiceFactory>();
         services.AddSingleton<MarkdownCacheService>();

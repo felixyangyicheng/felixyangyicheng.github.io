@@ -1,10 +1,10 @@
-@page "/file-transfer"
+﻿@page "/file-transfer"
 <PageTitle>File Transfer</PageTitle>
 @using System.Diagnostics.CodeAnalysis
 @using ReactorBlazorQRCodeScanner
 @inject NavigationManager NavigationManager
 @inject IJSRuntime JSRuntime
-@inject IConfiguration Configuration
+@inject Capybara.Configuration.AppUrls Urls
 <MudPaper Width="100%" Elevation="0">
     <MudContainer MaxWidth="MaxWidth.Small">
         <MudPaper Width="100%"
@@ -13,23 +13,23 @@
                   >
             <MudCard Class="mt-10">
                 <MudCardContent>
-                    <MudText Style="text-align: center;" Typo="Typo.body2">Prêt à envoyer un fichier？</MudText>
+                    <MudText Style="text-align: center;" Typo="Typo.body2">PrÃªt Ã  envoyer un fichierï¼Ÿ</MudText>
                 </MudCardContent>
                 <MudCardActions>
                     <MudButton Style="text-align: center;" Variant="Variant.Text" FullWidth
                                Color="MudBlazor.Color.Info"
-                               OnClick="@(async () => await GotoSenderPageAsync())">Créer une salle</MudButton>
+                               OnClick="@(async () => await GotoSenderPageAsync())">CrÃ©er une salle</MudButton>
                 </MudCardActions>
             </MudCard>
 
             <MudCard Class="mt-5">
                 <MudCardContent>
-                    <MudText Style="text-align: center;" Typo="Typo.body2">En attente de réception du fichier？</MudText>
+                    <MudText Style="text-align: center;" Typo="Typo.body2">En attente de rÃ©ception du fichierï¼Ÿ</MudText>
                 </MudCardContent>
                 <MudCardActions>
 
                     <MudTextField Style="text-align: center;" T="string"
-                                  Label="N° de connexion"
+                                  Label="NÂ° de connexion"
                                   Variant="Variant.Outlined"
                                   Adornment="Adornment.End"
                                   AdornmentIcon="@Icons.Material.Filled.JoinInner"
@@ -83,7 +83,7 @@
 
 
         QRCodeString = code;
-        var fileShareSrv = Configuration.GetRequiredValue("fileshare.srv");
+        var fileShareSrv = Urls.FileShareServer;
         if (QRCodeString.Contains(fileShareSrv))
         {
             QRCodeString = QRCodeString.Replace(fileShareSrv, "");

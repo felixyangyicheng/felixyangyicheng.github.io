@@ -1,9 +1,9 @@
-@page "/domino/create"
+﻿@page "/domino/create"
 <PageTitle>Domino - Create Room</PageTitle>
 
 @inject NavigationManager NavigationManager
 @inject IJSRuntime JSRuntime
-@inject IConfiguration Configuration
+@inject Capybara.Configuration.AppUrls Urls
 <MudPaper Width="100%" Elevation="0">
     <MudContainer MaxWidth="MaxWidth.Small">
         <MudPaper Width="100%"
@@ -12,7 +12,7 @@
                   >
             <MudCard Class="mt-10">
                 <MudCardContent>
-                    <MudText Style="text-align: center;" Typo="Typo.body2">Créer une salle de jeu？</MudText>
+                    <MudText Style="text-align: center;" Typo="Typo.body2">CrÃ©er une salle de jeuï¼Ÿ</MudText>
                     <MudInputString @bind-Text="HostId" HelperText="Host Name"></MudInputString>
                     <MudNumericField @bind-Value="NumberOfPlayers" HelperText="How many players?"></MudNumericField>
                     <MudNumericField @bind-Value="NumberOfRounds" HelperText="How many rounds?"></MudNumericField>
@@ -20,18 +20,18 @@
                 <MudCardActions>
                     <MudButton Style="text-align: center;" Variant="Variant.Text" FullWidth
                                Color="MudBlazor.Color.Info"
-                               OnClick="@(async () => await GotoSenderPageAsync())">Créer une salle</MudButton>
+                               OnClick="@(async () => await GotoSenderPageAsync())">CrÃ©er une salle</MudButton>
                 </MudCardActions>
             </MudCard>
 
             <MudCard Class="mt-5">
                 <MudCardContent>
-                    <MudText Style="text-align: center;" Typo="Typo.body2">En attente de réception du fichier？</MudText>
+                    <MudText Style="text-align: center;" Typo="Typo.body2">En attente de rÃ©ception du fichierï¼Ÿ</MudText>
                 </MudCardContent>
                 <MudCardActions>
 
                     <MudTextField Style="text-align: center;" T="string"
-                                  Label="N° de connexion"
+                                  Label="NÂ° de connexion"
                                   Variant="Variant.Outlined"
                                   Adornment="Adornment.End"
                                   AdornmentIcon="@Icons.Material.Filled.JoinInner"
@@ -87,7 +87,7 @@
     {
 
         QRCodeString = code;
-        var dominoSrv = Configuration.GetRequiredValue("dominogame.srv");
+        var dominoSrv = Urls.DominoGameServer;
         if (QRCodeString.Contains(dominoSrv))
         {
             QRCodeString = QRCodeString.Replace(dominoSrv, "");

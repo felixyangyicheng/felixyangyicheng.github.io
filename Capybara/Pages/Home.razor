@@ -1,14 +1,14 @@
-@page "/"
+﻿@page "/"
 @using System.Runtime.InteropServices
 <PageTitle>Home</PageTitle>
 
-@inject IConfiguration Configuration
+@inject Capybara.Configuration.AppUrls Urls
 @inject MarkdownCacheService MarkdownCache
 <MudContainer>
     <div class="cdl-hero">
         <MudText Typo="Typo.h4">Capybara</MudText>
         <MudText Typo="Typo.body1" Style="opacity:.85">
-            P'tits trucs en Blazor WebAssembly — quiz, utilitaires et documentations.
+            P'tits trucs en Blazor WebAssembly â€” quiz, utilitaires et documentations.
         </MudText>
     </div>
     @if (Loading)
@@ -33,16 +33,16 @@
 
 </MudContainer>
 <details>
-    <summary>Plus d'info/Mentions légales </summary>
+    <summary>Plus d'info/Mentions lÃ©gales </summary>
     <MudGrid>
         <MudItem xs="12" >
             <footer>
-                © Copyright felixyangyicheng
+                Â© Copyright felixyangyicheng
                 <p>
                     MIT License
                 </p>
                 <p>
-                    <a href="https://felixyangyicheng.github.io/legal">Mentions légales</a>
+                    <a href="https://felixyangyicheng.github.io/legal">Mentions lÃ©gales</a>
                 </p>
                 <div id="disclaimer">
 
@@ -74,18 +74,18 @@
     protected override async Task OnParametersSetAsync()
     {
         // HTML rendu mis en cache par URL (MarkdownCacheService) : le README
-        // n'est re-téléchargé ni re-analyse Markdig qu'à la première visite.
+        // n'est re-tÃ©lÃ©chargÃ© ni re-analyse Markdig qu'Ã  la premiÃ¨re visite.
         Loading = true;
         ErrorMessage = null;
         try
         {
-            var readmeUrl = $"{Configuration.GetValue<string>("raw.githubusercontent")}/README.md";
+            var readmeUrl = "{Urls.ContentRoot}/README.md";
             HtmlString = await MarkdownCache.GetHtmlAsync(readmeUrl);
         }
         catch (HttpRequestException ex)
         {
-            // Le README distant est indisponible : message clair plutôt qu'une
-            // exception non gérée qui casserait la page entière.
+            // Le README distant est indisponible : message clair plutÃ´t qu'une
+            // exception non gÃ©rÃ©e qui casserait la page entiÃ¨re.
             ErrorMessage = $"README indisponible ({ex.Message}).";
         }
         finally

@@ -1,13 +1,15 @@
 ﻿
 
+using Capybara.Configuration;
+
 namespace Capybara.Pages.GuessDogBreed
 {
 	public partial class GuessDogBreedPage
 	{
-		#region Injection Dépendance
+		#region Injection DÃ©pendance
 
 		[Inject, NotNull] IDialogService? DialogService { get; set; }
-		[Inject, NotNull] IConfiguration? configuration { get; set; }
+		[Inject, NotNull] AppUrls? Urls { get; set; }
 		#endregion
 
 		#region Properties
@@ -47,11 +49,7 @@ namespace Capybara.Pages.GuessDogBreed
 		{
 
 			loading = true;
-#if DEBUG
-			string rootPath = configuration.GetValue<string>("rootPath") ?? throw new ArgumentNullException(nameof(rootPath));
-#else
-        string rootPath = configuration.GetValue<string>("githubLink") ?? throw new ArgumentNullException(nameof(rootPath));
-#endif
+			string rootPath = Urls.DataFilesRoot;
 
 			DogBreeds = await _httpClient.GetFromJsonAsync<List<DogBreedModel>>($"{rootPath}/races_chien.json");
 			DogBreedsViewed = new();

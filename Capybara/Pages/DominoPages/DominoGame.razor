@@ -1,10 +1,10 @@
-
+﻿
 @page "/domino/game/{hostId}/{numberOfPlayers:int}/{numberOfRounds:int}"
 @implements IAsyncDisposable
 <PageTitle>Domino - Game</PageTitle>
 @inject NavigationManager Navigation
 @inject IJSRuntime JSRuntime
-@inject IConfiguration Configuration
+@inject Capybara.Configuration.AppUrls Urls
 @inject IDialogService Dialog
 @inject ISnackbar Snackbar
 @code {
@@ -25,7 +25,7 @@
     {
 
         _hub = new HubConnectionBuilder()
-            .WithUrl($"{Configuration["dominogame.srv"]}/game")
+            .WithUrl($"{Urls.DominoGameServer}/game")
             .Build();
 
         _hub.On<Game>("GameCreated", (game) =>
