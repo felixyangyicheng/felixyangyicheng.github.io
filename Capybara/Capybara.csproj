@@ -2,13 +2,6 @@
 
     <PropertyGroup>
         <TargetFramework>net11.0</TargetFramework>
-        <!-- Hard-pin the runtime framework version: the browser-wasm section of
-             packages.lock.json is empty, so managed runtime assemblies resolve by
-             SDK band while the wasm-tools workload ships 11.0.1 native/AOT packs.
-             Mixing 11.0.0 assemblies with 11.0.1 native binaries crashes every
-             startup (AOT: wasm 'null function'; interpreted: assert in
-             AppContext.Setup) — this MUST match the installed runtime packs. -->
-        <RuntimeFrameworkVersion>11.0.1</RuntimeFrameworkVersion>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>       
         <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
