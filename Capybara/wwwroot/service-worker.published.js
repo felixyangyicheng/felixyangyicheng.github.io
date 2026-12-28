@@ -12,7 +12,7 @@ const cacheName = `${cacheNamePrefix}${self.assetsManifest.version}`;
 // fingerprinted manifest (e.g. README/docs pulled from raw.githubusercontent.com,
 // or same-origin JSON), so repeat visits do not hit the network again.
 const runtimeCacheName = `${cacheNamePrefix}runtime-${self.assetsManifest.version}`;
-const offlineAssetsInclude = [ /\.dll$/, /\.pdb$/, /\.wasm/, /\.html/, /\.js$/, /\.json$/, /\.css$/, /\.woff$/, /\.png$/, /\.jpe?g$/, /\.gif$/, /\.ico$/, /\.blat$/, /\.dat$/ ];
+const offlineAssetsInclude = [ /\.dll$/, /\.pdb$/, /\.wasm/, /\.html/, /\.js$/, /\.json$/, /\.css$/, /\.woff2?$/, /\.png$/, /\.jpe?g$/, /\.gif$/, /\.ico$/, /\.blat$/, /\.dat$/ ];
 // ApexCharts ships ~1.6 MB of JS/CSS/locales (full.min.js alone is 1.36 MB) under
 // _content/Blazor-ApexCharts. The chart component dynamic-imports them only when a
 // chart renders, and the runtime cache below picks them up on first online use — so
