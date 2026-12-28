@@ -1,6 +1,5 @@
 #from https://github.com/ILoveDotNet/ilovedotnet/blob/main/.github/workflows/deployment.yml
 name: build and test and deploy
-
 on:
   push:
     branches:
@@ -18,8 +17,10 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
 
+# Least privilege: nav-gene only writes inside the checkout (never pushed back),
+# so the token only ever needs read on contents; Pages deploy needs the rest.
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
@@ -39,6 +40,10 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 11.0.1xx
+          # Restore is fully lock-file based (packages.lock.json), so the NuGet
+          # http cache meaningfully speeds every run up.
+          cache: 'nuget'
+          cache-dependency-path: '**/packages.lock.json'
       # Generate Navigation json file
       - name: Generate Navigation
         shell: pwsh
@@ -79,7 +84,14 @@ jobs:
 
       # Run unit tests (the workflow name promises tests — now it actually runs them)
       - name: Run tests
-        run: dotnet test ./Capybara.Test/Capybara.Test.csproj -c Release --no-build --nologo
+        run: dotnet test ./Capybara.Test/Capybara.Test.csproj -c Release --no-build --nologo --collect:"XPlat Code Coverage" --results-directory ./TestResults
+
+      - name: Upload test coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-coverage
+          path: TestResults/**/*.cobertura.xml
         
         
 
