@@ -25,7 +25,29 @@ permissions:
   id-token: write
 
 jobs:
+  # Cheap dependency audit: runs on every push AND the weekly schedule, without
+  # paying for the AOT build/deploy. The weekly cron exists to surface stale or
+  # deprecated packages even when no PR does — this job is what it really needs.
+  package-health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.1xx
+      - name: Restore dependencies
+        run: dotnet restore ./Capybara.sln
+      - name: Checking Outdated Nuget Packages
+        run: dotnet list ./Capybara/Capybara.csproj package --outdated --include-transitive --format json
+      - name: Checking Deprecated Nuget Packages
+        run: dotnet list ./Capybara/Capybara.csproj package --deprecated --include-transitive --format json
+
   build-test-deploy-blazor:
+    # The weekly schedule exists for the dependency audit (package-health job);
+    # the expensive AOT build+deploy only runs for real changes (push/dispatch).
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -65,14 +87,6 @@ jobs:
           else
             echo 'No vulnerabilities found!'
           fi
-        
-      # Check Outdated Nuget Packages
-      - name: Checking Outdated Nuget Packages
-        run: dotnet list ./Capybara/Capybara.csproj package --outdated --include-transitive --format json
-        
-      # Check Deprecated Nuget Packages
-      - name: Checking Deprecated Nuget Packages
-        run: dotnet list ./Capybara/Capybara.csproj package --deprecated --include-transitive --format json
 
       # Build Blazor Project
       - name: Build Blazor Project

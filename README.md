@@ -32,9 +32,11 @@ dotnet test
 ## Deployment
 
 Pushes to `master` trigger [`.github/workflows/dotnet.yml`](.github/workflows/dotnet.yml):
-restore → build → test → publish (AOT) → deploy the `wwwroot` output to Pages as a
-workflow artifact (`actions/upload-pages-artifact` + `actions/deploy-pages`).
-Dependabot (`.github/dependabot.yml`) opens weekly PRs for NuGet packages and GitHub Actions.
+a cheap `package-health` audit job plus restore → vulnerable-package gate → build →
+test (with coverage artifact) → publish (AOT) → deploy the `wwwroot` output to Pages as a
+workflow artifact (`actions/upload-pages-artifact` + `actions/deploy-pages`). The weekly
+Sunday schedule only re-runs the audit. Dependabot (`.github/dependabot.yml`) opens
+weekly PRs for NuGet packages and GitHub Actions.
 
 ## Project layout
 
