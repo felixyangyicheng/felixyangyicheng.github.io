@@ -40,10 +40,6 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 11.0.1xx
-          # Restore is fully lock-file based (packages.lock.json), so the NuGet
-          # http cache meaningfully speeds every run up.
-          cache: 'nuget'
-          cache-dependency-path: '**/packages.lock.json'
       # Generate Navigation json file
       - name: Generate Navigation
         shell: pwsh
