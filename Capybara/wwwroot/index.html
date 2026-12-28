@@ -21,8 +21,9 @@
     <!-- Heron.MudCalendar injects its own CSS (and dynamic-imports its ES module)
          from the lazy-loaded assembly at runtime, so no global tags are needed. -->
     <link rel="stylesheet" href="css/app.css" />
-    <link href="_content/Toolbelt.Blazor.PWA.Updater/Toolbelt.Blazor.PWA.Updater.bundle.scp.css"
-          rel="stylesheet" />
+    <!-- NOTE: do NOT add a manual link to _content/Toolbelt.Blazor.PWA.Updater/*.scp.css:
+         the RCL's scoped-CSS bundle is imported automatically inside Capybara.styles.css
+         under its fingerprinted name; a bare-name link here 404s (it used to). -->
 
 </head>
 
