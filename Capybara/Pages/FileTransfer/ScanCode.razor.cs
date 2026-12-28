@@ -2,7 +2,7 @@
 
 namespace Capybara.Pages.FileTransfer
 {
-    public partial class ScanCode : AppComponentBase
+    public partial class ScanCode
     {
 
 
