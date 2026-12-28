@@ -176,6 +176,9 @@
                                     case FileTransferStateEnum.Sent:
                                         <MudLink Disabled="true">Terminé</MudLink>
                                         break;
+                                    case FileTransferStateEnum.Failed:
+                                        <MudLink Disabled="true" Color="Color.Error">Échec</MudLink>
+                                        break;
                                 }
                             </div>
                             <MudProgressLinear Striped="true"

@@ -1,8 +1,10 @@
+using System.Threading.Channels;
+
 namespace Capybara.Pages.FileTransfer
 {
     public partial class FileTransferSender
     {
-        private bool _isClosePage = false;
+        private readonly CancellationTokenSource _closeCts = new();
         private int _roomId;
         private bool _isLoading = false;
         private string _loadingMessage = "";
@@ -22,7 +24,10 @@ namespace Capybara.Pages.FileTransfer
         // attributes every chunk to the first Sending file), so concurrent sends
         // would interleave chunks and corrupt the transfer.
         private readonly SemaphoreSlim _fileQueueSlim = new(1, 1);
-        private readonly ConcurrentQueue<FileTransferInfo> _fileQueue = new ConcurrentQueue<FileTransferInfo>();
+        // Ordered FIFO queue fed by UI events and drained by a single pump task:
+        // replaces the old ConcurrentQueue + 2 ms busy-poll loop, and the pump
+        // surfaces send failures that the fire-and-forget task used to swallow.
+        private readonly Channel<FileTransferInfo> _fileQueue = Channel.CreateUnbounded<FileTransferInfo>();
         private int _lastRenderedPercent = -1;
 
         protected ElementReference UploadElement { get; set; }
@@ -129,7 +134,7 @@ namespace Capybara.Pages.FileTransfer
             _qrValue = $"{NavigationManager.BaseUri}file-transfer/receiver/{_roomId}";
 
             System.Console.WriteLine("En attente de l'arrivée du destinataire....");
-            await Task.Factory.StartNew(StartSendFileQueueAsync2, TaskCreationOptions.LongRunning);
+            _ = PumpFileQueueAsync(_closeCts.Token);
         }
 
         protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -273,7 +278,7 @@ namespace Capybara.Pages.FileTransfer
                 return;
             }
             file.State = FileTransferStateEnum.Queue;
-            _fileQueue.Enqueue(file);
+            _fileQueue.Writer.TryWrite(file);
             await InvokeAsync(StateHasChanged);
         }
 
@@ -287,7 +292,7 @@ namespace Capybara.Pages.FileTransfer
                     continue;
                 }
                 file.State = FileTransferStateEnum.Queue;
-                _fileQueue.Enqueue(file);
+                _fileQueue.Writer.TryWrite(file);
               
             }
             await InvokeAsync(StateHasChanged);
@@ -386,18 +391,37 @@ namespace Capybara.Pages.FileTransfer
 
 			await _hub.InvokeAsync("SendFileSent");
 		}
-		private async Task StartSendFileQueueAsync2()
+		private async Task PumpFileQueueAsync(CancellationToken ct)
         {
-            while (!_isClosePage)
+            try
             {
-                while (_fileQueue.TryDequeue(out var file))
+                await foreach (var file in _fileQueue.Reader.ReadAllAsync(ct))
                 {
-                    await _fileQueueSlim.WaitAsync();
-                    // Single implementation: SendFileAsync handles state transitions,
-                    // WebRTC/SignalR routing and the semaphore release (finally block).
-                    await SendFileAsync(file);
+                    await _fileQueueSlim.WaitAsync(ct);
+                    try
+                    {
+                        // SendFileAsync owns the semaphore release: normal completions
+                        // release in its finally, and so do all failure paths that throw
+                        // (the WebRTC hand-off defers the release to FileSent()).
+                        await SendFileAsync(file);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception)
+                    {
+                        // The old fire-and-forget task swallowed these exceptions: a
+                        // failed hub/JS call left the file stuck in "Sending" forever.
+                        // The semaphore was already released by SendFileAsync's finally.
+                        file.State = FileTransferStateEnum.Failed;
+                        await InvokeAsync(StateHasChanged);
+                    }
                 }
-                await Task.Delay(2);
+            }
+            catch (OperationCanceledException)
+            {
+                // Page disposed: the queue dies with the component.
             }
         }
 
@@ -450,7 +474,7 @@ namespace Capybara.Pages.FileTransfer
 
         public async ValueTask DisposeAsync()
         {
-            _isClosePage = true;
+            _closeCts.Cancel();
             _objRef?.Dispose();
             // The hub connection outlives the render tree unless disposed here;
             // it is only created in the browser (see OnParametersSetAsync), so
@@ -459,6 +483,7 @@ namespace Capybara.Pages.FileTransfer
             {
                 await _hub.DisposeAsync();
             }
+            _closeCts.Dispose();
         }
  
     }
