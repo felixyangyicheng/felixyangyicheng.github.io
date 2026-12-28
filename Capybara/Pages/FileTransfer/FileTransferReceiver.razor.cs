@@ -13,6 +13,7 @@ namespace Capybara.Pages.FileTransfer
 
         private HubConnection _hub = null!;
         private DotNetObjectReference<FileTransferReceiver> _objRef = null!;
+        private IJSObjectReference? _scriptLoader;
 
         private readonly List<FileTransferInfo> _files = new List<FileTransferInfo>();
 
@@ -26,6 +27,17 @@ namespace Capybara.Pages.FileTransfer
                 return;
             }
             Logger.LogDebug($"Préparation à l'initialisation du module....");
+            // See FileTransferSender: file-transfer.js is loaded on demand here.
+            try
+            {
+                _scriptLoader = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./js/app-load.js");
+                await _scriptLoader.InvokeVoidAsync("ensureScript", "./js/file-transfer.js");
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+            {
+                Logger.LogWarning($"[FileTransferReceiver] app-load.js import failed: {ex.Message}");
+                throw;
+            }
             _objRef = DotNetObjectReference.Create(this);
 
             _hub = new HubConnectionBuilder()
@@ -236,6 +248,17 @@ namespace Capybara.Pages.FileTransfer
         public async ValueTask DisposeAsync()
         {
             _objRef?.Dispose();
+            if (_scriptLoader is not null)
+            {
+                try
+                {
+                    await _scriptLoader.DisposeAsync();
+                }
+                catch (JSDisconnectedException)
+                {
+                    // The circuit is already gone; nothing to release.
+                }
+            }
             foreach (var stream in _reassembling.Values)
             {
                 stream.Dispose();

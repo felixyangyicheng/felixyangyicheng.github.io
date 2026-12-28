@@ -19,6 +19,7 @@ namespace Capybara.Pages.FileTransfer
 
         private HubConnection _hub = null!;
         private DotNetObjectReference<FileTransferSender> _objRef = null!;
+        private IJSObjectReference? _scriptLoader;
 
         private readonly List<FileTransferInfo> _files = new List<FileTransferInfo>();
 
@@ -47,6 +48,18 @@ namespace Capybara.Pages.FileTransfer
                 return;
             }
             Logger.LogDebug($"Préparation à l'initialisation de la salle....");
+            // file-transfer.js is no longer a global script tag (index.html): this
+            // page is its only producer, so it loads it here, before any interop.
+            try
+            {
+                _scriptLoader = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./js/app-load.js");
+                await _scriptLoader.InvokeVoidAsync("ensureScript", "./js/file-transfer.js");
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+            {
+                Logger.LogWarning($"[FileTransferSender] app-load.js import failed: {ex.Message}");
+                throw;
+            }
             _objRef = DotNetObjectReference.Create(this);
 
 
@@ -435,6 +448,17 @@ namespace Capybara.Pages.FileTransfer
         {
             _closeCts.Cancel();
             _objRef?.Dispose();
+            if (_scriptLoader is not null)
+            {
+                try
+                {
+                    await _scriptLoader.DisposeAsync();
+                }
+                catch (JSDisconnectedException)
+                {
+                    // The circuit is already gone; nothing to release.
+                }
+            }
             // The hub connection outlives the render tree unless disposed here;
             // it is only created in the browser (see OnParametersSetAsync), so
             // the prerendered build pass never reaches this with a null hub.

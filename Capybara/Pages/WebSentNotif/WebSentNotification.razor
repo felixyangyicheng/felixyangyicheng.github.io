@@ -12,15 +12,26 @@
     }
     private async Task RequestNotificationSubscriptionAsync()
     {
+        // pushNotifications.js is loaded on demand (only this page uses it).
+        IJSObjectReference? scriptLoader = null;
         NotificationSubscription? subscription = null;
         try
         {
+            scriptLoader = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./js/app-load.js");
+            await scriptLoader.InvokeVoidAsync("ensureScript", "./pushNotifications.js");
             subscription = await JSRuntime.InvokeAsync<NotificationSubscription>("blazorPushNotifications.requestSubscription", Urls.PushVapidPublicKey);
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)
         {
             Logger.LogWarning($"[WebSentNotification] requestSubscription failed: {ex.Message}");
             return;
+        }
+        finally
+        {
+            if (scriptLoader is not null)
+            {
+                await scriptLoader.DisposeAsync();
+            }
         }
         Logger.LogInformation("Abonnement push obtenu : {SubscriptionUrl}", subscription?.Url);
         if (subscription != null)

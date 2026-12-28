@@ -54,9 +54,10 @@
          so the ~1.4 MB apexcharts.full.min.js is only downloaded when a chart renders.
          NOTE: index.html is shipped as-is — a Razor "@*...*" comment here would leak
          into every page as literal text (it used to; do not put Razor syntax here). -->
-    <script src="pushNotifications.js"></script>
     <script src="/js/scroll.js"></script>
-    <script src="js/file-transfer.js"></script>
+    <!-- file-transfer.js and pushNotifications.js are loaded on demand by their
+         pages through js/app-load.js (ensureScript) — they define classic global
+         functions the Blazor pages invoke, so they stay classic scripts. -->
     <script src="_content/Toolbelt.Blazor.PWA.Updater.Service/script.min.js"></script>
     <script>navigator.serviceWorker.register('service-worker.js');</script>
 
