@@ -115,6 +115,30 @@
     height: clamp(300px, 46vw, 460px);
 }
 
+.cdl-dog-caption {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-top: .9rem;
+    min-height: 44px;
+}
+
+.cdl-dog-thumb {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    object-fit: cover;
+    background: rgba(255, 255, 255, .12);
+    border: 1px solid rgba(255, 255, 255, .25);
+    flex-shrink: 0;
+    transition: opacity .3s ease;
+}
+
+    .cdl-dog-thumb[src=""],
+    .cdl-dog-thumb:not([src]) {
+        opacity: 0;
+    }
+
     .cdl-dog-stage ::deep canvas,
     .cdl-dog-stage canvas {
         width: 100% !important;

@@ -1,16 +1,100 @@
-// Low-poly dog showcase for the home page (Apple-style hero section).
+// Low-poly dog + rotating breed-card showcase for the home page.
+// Ties into the dog-breed quiz (/guessbreed): the cards cycle through REAL
+// breeds taken from races_chien.json (the same data file the game uses), and
+// the dog gets excited on every card flip (faster tail wag + small hop). The
+// caption + thumbnail under the stage stay in sync.
+//
 // - three.js is self-hosted (js/vendor/three.module.min.js), loaded on demand.
-// - The dog is procedural (boxes/spheres, flat shading): wagging tail, bobbing
-//   breathing, and a head that follows the pointer. No external model files.
-// - Honours prefers-reduced-motion (renders a single static frame) and stops
-//   its loop when Blazor removes the canvas from the DOM (navigation).
+// - Honours prefers-reduced-motion: single static card, no motion.
+// - Self-cleans when Blazor removes the canvas (navigation).
 
 import * as THREE from './vendor/three.module.min.js';
 
 const instances = new Map();
 
-export function initDog3d(containerId) {
+const CARD_W = 256, CARD_H = 340;
+
+function drawCard(ctx, name, index, total) {
+    ctx.clearRect(0, 0, CARD_W, CARD_H);
+
+    // Card background: soft paper with rounded corners.
+    ctx.fillStyle = '#f7fafd';
+    roundRect(ctx, 8, 8, CARD_W - 16, CARD_H - 16, 22);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(18,42,70,0.25)';
+    ctx.lineWidth = 3;
+    roundRect(ctx, 8, 8, CARD_W - 16, CARD_H - 16, 22);
+    ctx.stroke();
+
+    // Paw glyph.
+    ctx.fillStyle = '#12467e';
+    const px = CARD_W / 2, py = 86;
+    ellipse(ctx, px, py + 26, 34, 28);
+    ellipse(ctx, px - 34, py - 12, 12, 15);
+    ellipse(ctx, px - 12, py - 24, 12, 15);
+    ellipse(ctx, px + 12, py - 24, 12, 15);
+    ellipse(ctx, px + 34, py - 12, 12, 15);
+
+    // Breed name, wrapped.
+    ctx.fillStyle = '#22314a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    let size = 34;
+    let lines;
+    do {
+        ctx.font = `700 ${size}px Roboto, 'Segoe UI', sans-serif`;
+        lines = wrap(ctx, name, CARD_W - 48);
+        size -= 2;
+    } while ((lines.length > 3 || totalWidth(lines, ctx) > CARD_W - 40) && size > 18);
+    let y = 158;
+    for (const l of lines) { ctx.fillText(l, CARD_W / 2, y); y += size + 8; }
+
+    // Counter chip.
+    ctx.fillStyle = '#e63946';
+    roundRect(ctx, CARD_W / 2 - 44, CARD_H - 66, 88, 34, 17);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = "600 17px Roboto, sans-serif";
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${index + 1} / ${total}`, CARD_W / 2, CARD_H - 49);
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+}
+
+function ellipse(ctx, x, y, rx, ry) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+function totalWidth(lines, ctx) {
+    return lines.reduce((m, l) => Math.max(m, ctx.measureText(l).width), 0);
+}
+
+function wrap(ctx, text, maxW) {
+    const words = text.split(/\s+/);
+    const lines = [];
+    let cur = '';
+    for (const w of words) {
+        const t = cur ? cur + ' ' + w : w;
+        if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; }
+        else { cur = t; }
+    }
+    if (cur) lines.push(cur);
+    return lines;
+}
+
+export function initDog3d(containerId, options) {
     if (instances.has(containerId)) return instances.get(containerId);
+    const opts = Object.assign({ breeds: [], thumbs: [] }, options || {});
 
     const container = document.getElementById(containerId);
     if (!container) return null;
@@ -21,14 +105,13 @@ export function initDog3d(containerId) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.appendChild(renderer.domElement);
     renderer.domElement.setAttribute('role', 'img');
-    renderer.domElement.setAttribute('aria-label', 'Illustration 3D d\u2019un petit chien anim\u00e9');
+    renderer.domElement.setAttribute('aria-label', 'Chien 3D pr\u00e9sentant les races du quiz');
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-    camera.position.set(4.2, 2.6, 5.4);
-    camera.lookAt(0, 0.7, 0);
+    camera.position.set(4.4, 2.7, 5.6);
+    camera.lookAt(0.6, 0.8, 0);
 
-    // Lighting: soft studio (hemisphere sky/ground + warm key + cool rim).
     scene.add(new THREE.HemisphereLight(0xbfd7f0, 0x8f7a5a, 1.1));
     const key = new THREE.DirectionalLight(0xfff2e0, 2.2);
     key.position.set(4, 6, 3);
@@ -77,7 +160,7 @@ export function initDog3d(containerId) {
 
     const legs = [];
     [[-0.6, 0.24], [-0.6, -0.24], [0.42, 0.24], [0.42, -0.24]].forEach(([x, z]) => {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.62, 0.2), mat(x > 0 ? FUR : FUR));
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.62, 0.2), mat(FUR));
         leg.position.set(x, 0.32, z);
         legs.push(leg);
         dog.add(leg);
@@ -93,13 +176,67 @@ export function initDog3d(containerId) {
 
     scene.add(dog);
 
-    // Blob shadow (cheap and crisp on both light and dark surfaces).
     const shadow = new THREE.Mesh(
         new THREE.CircleGeometry(1.15, 40),
         new THREE.MeshBasicMaterial({ color: 0x12243a, transparent: true, opacity: 0.16 }));
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.002;
     scene.add(shadow);
+
+    // ---- breed card on a stand, next to the dog's nose ----
+    const breeds = opts.breeds.length ? opts.breeds : [];
+    let card = null, cardCtx = null, cardTexture = null;
+    let cardIndex = 0;
+    const cardGroup = new THREE.Group();
+    if (breeds.length) {
+        const canvas = document.createElement('canvas');
+        canvas.width = CARD_W; canvas.height = CARD_H;
+        cardCtx = canvas.getContext('2d');
+        cardTexture = new THREE.CanvasTexture(canvas);
+        cardTexture.colorSpace = THREE.SRGBColorSpace;
+        card = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.9, 1.2),
+            new THREE.MeshStandardMaterial({ map: cardTexture, side: THREE.DoubleSide, roughness: 0.5 }));
+        card.position.set(0, 0.6, 0);
+        cardGroup.add(card);
+        const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 12), mat(0x5b6b85));
+        stand.position.set(0, 0.3, 0);
+        cardGroup.add(stand);
+        const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.06, 20), mat(0x122a46));
+        foot.position.set(0, 0.03, 0);
+        cardGroup.add(foot);
+        cardGroup.position.set(1.55, 0, -1.15);
+        cardGroup.rotation.y = -0.55;
+        scene.add(cardGroup);
+
+        drawCard(cardCtx, breeds[0], 0, breeds.length);
+        cardTexture.needsUpdate = true;
+    }
+
+    function paintCard(i) {
+        if (!cardCtx) return;
+        drawCard(cardCtx, breeds[i], i, breeds.length);
+        cardTexture.needsUpdate = true;
+    }
+
+    function updateCaption(i) {
+        const cap = document.getElementById('cdl-dog-caption');
+        if (cap && breeds[i]) cap.textContent = breeds[i];
+        const thumb = document.getElementById('cdl-dog-thumb');
+        if (thumb && opts.thumbs[i]) thumb.src = opts.thumbs[i];
+    }
+    updateCaption(0);
+
+    // Flip state machine: phase 'idle' | 'flip' (progress 0..1).
+    let flipPhase = 'idle', flipT = 0, pendingIndex = 0;
+    let excitement = 0;   // 0..1, decays; boosts tail speed and hop
+
+    function nextBreed() {
+        if (!card || breeds.length < 2 || flipPhase !== 'idle') return;
+        pendingIndex = (cardIndex + 1) % breeds.length;
+        flipPhase = 'flip';
+        flipT = 0;
+    }
 
     function resize() {
         const w = container.clientWidth, h = container.clientHeight;
@@ -112,9 +249,9 @@ export function initDog3d(containerId) {
     const ro = new ResizeObserver(resize);
     ro.observe(container);
 
-    // Head follows the pointer over the canvas (damped).
     const target = { x: 0, y: 0 };
     const current = { x: 0, y: 0 };
+    let lookTimer = 0;
     function onPointer(ev) {
         const r = container.getBoundingClientRect();
         target.y = ((ev.clientX - r.left) / r.width - 0.5) * 1.2;
@@ -126,28 +263,66 @@ export function initDog3d(containerId) {
 
     const clock = new THREE.Clock();
     let rafId = 0;
+    let switchTimer = 0;
 
     function frame() {
+        const dt = clock.getDelta();
         const t = clock.getElapsedTime();
-        // Idle life: wag, breathe, gentle sway.
-        tailPivot.rotation.y = Math.sin(t * 9) * 0.5;
+
+        // Card auto-flip every ~4 s + flip animation (mid-flip texture swap).
+        if (card) {
+            switchTimer += dt;
+            if (switchTimer > 4 && flipPhase === 'idle') { switchTimer = 0; nextBreed(); }
+            if (flipPhase === 'flip') {
+                flipT += dt / 0.7;
+                const p = Math.min(flipT, 1);
+                cardGroup.rotation.y = -0.55 + Math.PI * easeInOut(p);
+                if (p >= 0.5 && pendingIndex !== cardIndex) {
+                    cardIndex = pendingIndex;
+                    paintCard(cardIndex);
+                    updateCaption(cardIndex);
+                    excitement = 1;
+                    // Snap back to the same facing modulo 2PI to keep looping clean.
+                }
+                if (p >= 1) { flipPhase = 'idle'; cardGroup.rotation.y = -0.55 + Math.PI; }
+            } else {
+                cardGroup.rotation.y = -0.55 + Math.PI;
+            }
+        }
+
+        excitement = Math.max(0, excitement - dt * 0.8);
+        const wag = 9 + excitement * 9;
+        tailPivot.rotation.y = Math.sin(t * wag) * (0.5 + excitement * 0.25);
+
         const breathe = Math.sin(t * 2.2) * 0.02;
         body.scale.set(1, 1 + breathe, 1);
-        dog.position.y = Math.sin(t * 2.2) * 0.015;
+        const hop = excitement > 0.05 ? Math.abs(Math.sin(t * 9)) * 0.09 * excitement : 0;
+        dog.position.y = Math.sin(t * 2.2) * 0.015 + hop;
         dog.rotation.y = Math.sin(t * 0.9) * 0.06;
-        // Damped head look-at.
+
+        // Head: follow the pointer, but snap to the card while flipping.
+        if (flipPhase === 'flip' || excitement > 0.2) {
+            target.x = 0.06; target.y = 0.62;
+            lookTimer = 1.0;
+        } else if (lookTimer > 0) {
+            lookTimer -= dt;
+        }
         current.x += (target.x - current.x) * 0.06;
         current.y += (target.y - current.y) * 0.06;
         head.rotation.x = current.x;
         head.rotation.y = current.y;
+
         legs.forEach((leg, i) => {
-            leg.rotation.x = Math.sin(t * 2.2 + (i % 2) * Math.PI) * 0.04;
+            const gait = excitement > 0.05 ? 0.14 : 0.04;
+            leg.rotation.x = Math.sin(t * (excitement > 0.05 ? 9 : 2.2) + (i % 2) * Math.PI) * gait;
         });
+
         renderer.render(scene, camera);
     }
 
+    function easeInOut(p) { return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; }
+
     function loop() {
-        // Self-cleanup when Blazor navigates away (canvas detached).
         if (!document.body.contains(container)) { dispose(); return; }
         if (!document.hidden) frame();
         rafId = requestAnimationFrame(loop);
@@ -163,12 +338,25 @@ export function initDog3d(containerId) {
     }
 
     if (reducedMotion) {
-        frame();               // one static pose, no motion
+        if (card) cardGroup.rotation.y = -0.55 + Math.PI;
+        frame();
     } else {
         rafId = requestAnimationFrame(loop);
     }
 
-    const api = { dispose };
+    const api = {
+        dispose,
+        // Exposed so Blazor can reshuffle without rebuilding the scene.
+        setBreeds(list) {
+            if (!Array.isArray(list) || !card) return;
+            breeds.length = 0;
+            Array.prototype.push.apply(breeds, list);
+            opts.thumbs = opts.thumbs || [];
+            cardIndex = 0;
+            paintCard(0);
+            updateCaption(0);
+        },
+    };
     instances.set(containerId, api);
     return api;
 }

@@ -5,6 +5,7 @@
 
 @inject Capybara.Configuration.AppUrls Urls
 @inject MarkdownCacheService MarkdownCache
+@inject HttpClient Http
 @inject IJSRuntime JS
 @inject ILogger<Home> Logger
 
@@ -38,7 +39,16 @@
             Jouer maintenant
         </MudButton>
     </div>
-    <div class="cdl-dog-stage" id="cdl-dog-canvas"></div>
+    <div class="cdl-dog-stage-wrap">
+        <div class="cdl-dog-stage" id="cdl-dog-canvas"></div>
+        <div class="cdl-dog-caption">
+            <img id="cdl-dog-thumb" class="cdl-dog-thumb" alt="" onerror="this.removeAttribute('src')" />
+            <MudText Typo="Typo.body2" Color="Color.Inherit" Style="opacity:.85">
+                Race à deviner : <b id="cdl-dog-caption" style="color:#fff">…</b>
+                <span style="opacity:.7">— saurez-vous la reconnaître ?</span>
+            </MudText>
+        </div>
+    </div>
 </section>
 
 <section class="cdl-section" id="cdl-features">
@@ -220,8 +230,28 @@
         {
             _revealModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/reveal.js");
             await _revealModule.InvokeVoidAsync("initReveal");
+
+            // Feed the 3D showcase the SAME data the breed quiz plays with:
+            // a random handful of breeds from races_chien.json, shown on the
+            // card stand next to the dog. Failure here only drops the cards,
+            // never the dog itself.
+            string[] names = [], thumbs = [];
+            try
+            {
+                var breeds = (await Http.GetFromJsonAsync<List<DogBreedModel>>(
+                    $"{Urls.DataFilesRoot}/races_chien.json"))?
+                    .OrderBy(_ => Guid.NewGuid()).Take(8).ToList() ?? [];
+                names = breeds.Select(b => b.BreedName).ToArray();
+                thumbs = breeds.Select(b => b.ImageUrl).ToArray();
+            }
+            catch (HttpRequestException)
+            {
+                // No cards offline-first fetch failed; plain dog is fine.
+            }
+
+            var scene = new { breeds = names, thumbs };
             _dogModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/dog3d.js");
-            await _dogModule.InvokeVoidAsync("initDog3d", "cdl-dog-canvas");
+            await _dogModule.InvokeVoidAsync("initDog3d", "cdl-dog-canvas", scene);
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)
         {
