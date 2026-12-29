@@ -4,10 +4,18 @@
 @implements IAsyncDisposable
 
 <div class="cdl-s-stage-wrap">
+    <div class="cdl-s-views">
+        @for (var i = 0; i < ViewNames.Length; i++)
+        {
+            var idx = i;
+            <button type="button" class="cdl-s-view @(idx == _view ? "active" : "")"
+                    @onclick="() => SetViewAsync(idx)">@ViewNames[idx]</button>
+        }
+    </div>
     <div class="cdl-s-stage" id="@StageId"></div>
     <div class="cdl-s-legend">
         <span><i style="background:@(_featured?.Color ?? "#5B6B85")"></i>@(_featured?.LevelLabel ?? "…")</span>
-        <span class="cdl-s-hint">le radar clignote au passage des véhicules, comme les vrais</span>
+        <span class="cdl-s-hint">glisser = pivoter · molette = zoom · le radar clignote au passage des véhicules</span>
     </div>
 </div>
 <div class="cdl-s-caption">
@@ -26,8 +34,27 @@
 @code {
     [Parameter] public string StageId { get; set; } = "cdl-traffic-sim";
 
+    private static readonly string[] ViewNames = ["Carrefour", "Radar", "Axe", "Aérien"];
+    private int _view;
+
     private IJSObjectReference? _module;
     private Capybara.Services.Traffic.TrafficRoad? _featured;
+
+    private async Task SetViewAsync(int index)
+    {
+        _view = index;
+        if (_module is null)
+        {
+            return;
+        }
+        try
+        {
+            await _module.InvokeVoidAsync("setTrafficSimView", StageId, index);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

@@ -2,11 +2,45 @@
    scène réseau (fond bleu nuit), légende et signature de données en dessous. */
 
 .cdl-s-stage-wrap {
+    position: relative;
     background: linear-gradient(160deg, #0b1220 0%, #122a46 100%);
     border-radius: 20px;
     padding: 1rem 1rem .6rem;
     overflow: hidden;
 }
+
+.cdl-s-views {
+    position: absolute;
+    top: 1.4rem;
+    right: 1.4rem;
+    z-index: 6;
+    display: flex;
+    gap: .4rem;
+    flex-wrap: wrap;
+}
+
+.cdl-s-view {
+    border: 1px solid rgba(255, 255, 255, .28);
+    background: rgba(10, 18, 32, .55);
+    color: #eef3fa;
+    font-size: .72rem;
+    font-weight: 600;
+    letter-spacing: .02em;
+    padding: .32rem .75rem;
+    border-radius: 999px;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    transition: background .15s ease, border-color .15s ease;
+}
+
+    .cdl-s-view:hover {
+        background: rgba(30, 60, 100, .7);
+    }
+
+    .cdl-s-view.active {
+        background: #12467e;
+        border-color: rgba(255, 255, 255, .55);
+    }
 
 .cdl-s-stage {
     position: relative;

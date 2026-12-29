@@ -145,8 +145,30 @@ export function initTrafficSim(containerId, data) {
     scene.background = sky;
 
     const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 200);
-    camera.position.set(13.5, 6.2, 13);
-    camera.lookAt(2.5, 0.8, 0);
+
+    // Orbit rig (shared with the network view's interaction model):
+    // drag = rotate around the target, wheel = zoom, buttons = preset views.
+    const VIEWS = [
+        // name, azimuth, elevation(rad), distance, target
+        { label: 'Carrefour', az: 0.90, el: 0.85, dist: 19, tx: 2.0, ty: 0.5, tz: 0.0 },
+        { label: 'Radar',     az: 2.30, el: 0.22, dist: 7.5, tx: 9.9, ty: 2.0, tz: -1.6 },
+        { label: 'Axe',       az: 0.25, el: 0.16, dist: 24, tx: 0.0, ty: 1.2, tz: 0.0 },
+        { label: 'Aérien',    az: 0.60, el: 1.25, dist: 27, tx: 0.0, ty: 0.4, tz: 0.0 },
+    ];
+    let orbit = { az: VIEWS[0].az, el: VIEWS[0].el, dist: VIEWS[0].dist, tx: VIEWS[0].tx, ty: VIEWS[0].ty, tz: VIEWS[0].tz };
+    let goal = Object.assign({}, orbit);
+    let autoOrbit = !reducedMotion;   // slow idle turntable until the user grabs the scene
+
+    function applyCamera() {
+        const el = Math.min(1.45, Math.max(0.08, orbit.el));
+        const d = Math.min(45, Math.max(4, orbit.dist));
+        camera.position.set(
+            orbit.tx + d * Math.cos(el) * Math.sin(orbit.az),
+            orbit.ty + d * Math.sin(el),
+            orbit.tz + d * Math.cos(el) * Math.cos(orbit.az));
+        camera.lookAt(orbit.tx, orbit.ty, orbit.tz);
+    }
+    applyCamera();
 
     const sun = new THREE.DirectionalLight(0xfff3dc, 2.4);
     sun.position.set(10, 16, 6);
@@ -437,15 +459,51 @@ export function initTrafficSim(containerId, data) {
         if (nowMs >= radarHoldUntil) paintRadar(nowMs);
     }
 
+    // --- interaction: drag to orbit, wheel to zoom ---
+    let dragging = false, lastX = 0, lastY = 0;
+    function onPointerDown(ev) { dragging = true; autoOrbit = false; lastX = ev.clientX; lastY = ev.clientY; }
+    function onPointerUp() { dragging = false; }
+    function onPointerMove(ev) {
+        if (!dragging) return;
+        goal.az -= (ev.clientX - lastX) * 0.006;
+        goal.el += (ev.clientY - lastY) * 0.004;
+        lastX = ev.clientX; lastY = ev.clientY;
+    }
+    function onWheel(ev) {
+        goal.dist += Math.sign(ev.deltaY) * 1.6;
+        ev.preventDefault();
+    }
+    container.style.touchAction = 'none';
+    container.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointermove', onPointerMove);
+    container.addEventListener('wheel', onWheel, { passive: false });
+
+    function setView(i) {
+        const v = VIEWS[Math.max(0, Math.min(VIEWS.length - 1, i | 0))];
+        goal = { az: v.az, el: v.el, dist: v.dist, tx: v.tx, ty: v.ty, tz: v.tz };
+        // the default "Carrefour" shot doubles as the idle turntable
+        autoOrbit = (i | 0) === 0 && !reducedMotion;
+    }
+
     function loop() {
         if (!document.body.contains(container)) { dispose(); return; }
         const dt = Math.min(clock.getDelta(), 0.05);
         const nowMs = performance.now();
+        if (autoOrbit) goal.az += dt * 0.05;
+        // ease the live orbit state toward the goal for buttery moves
+        const k = Math.min(1, dt * 6);
+        orbit.az += (goal.az - orbit.az) * k;
+        orbit.el += (goal.el - orbit.el) * k;
+        orbit.dist += (goal.dist - orbit.dist) * k;
+        orbit.tx += (goal.tx - orbit.tx) * k;
+        orbit.ty += (goal.ty - orbit.ty) * k;
+        orbit.tz += (goal.tz - orbit.tz) * k;
+        orbit.el = Math.min(1.45, Math.max(0.08, orbit.el));
+        orbit.dist = Math.min(45, Math.max(4, orbit.dist));
+        applyCamera();
         if (!document.hidden) {
             frameStep(dt, nowMs);
-            // gentle cinematic sway
-            camera.position.x = 13.5 + Math.sin(nowMs / 9000) * 1.4;
-            camera.lookAt(2.5, 0.8, 0);
             renderer.render(scene, camera);
         }
         rafId = requestAnimationFrame(loop);
@@ -465,6 +523,10 @@ export function initTrafficSim(containerId, data) {
     function dispose() {
         cancelAnimationFrame(rafId);
         ro.disconnect();
+        container.removeEventListener('pointerdown', onPointerDown);
+        window.removeEventListener('pointerup', onPointerUp);
+        window.removeEventListener('pointermove', onPointerMove);
+        container.removeEventListener('wheel', onWheel);
         scene.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
         radarTexture.dispose();
         renderer.dispose();
@@ -481,7 +543,7 @@ export function initTrafficSim(containerId, data) {
     }
     retargetTraffic();
 
-    if (reducedMotion) { frameStep(0.016, performance.now()); renderer.render(scene, camera); }
+    if (reducedMotion) { frameStep(0.016, performance.now()); applyCamera(); renderer.render(scene, camera); }
     else rafId = requestAnimationFrame(loop);
 
     const api = {
@@ -494,6 +556,15 @@ export function initTrafficSim(containerId, data) {
             namePlate.material.needsUpdate = true;
             retargetTraffic();
             paintRadar(performance.now());
+            if (reducedMotion) renderer.render(scene, camera);
+        },
+        setView(i) {
+            setView(i);
+            if (reducedMotion) {
+                Object.assign(orbit, goal);
+                applyCamera();
+                renderer.render(scene, camera);
+            }
         },
         dispose,
     };
@@ -504,6 +575,10 @@ export function initTrafficSim(containerId, data) {
 export function updateTrafficSim(containerId, data) {
     const a = instances.get(containerId);
     if (a) a.update(data); else initTrafficSim(containerId, data);
+}
+
+export function setTrafficSimView(containerId, index) {
+    instances.get(containerId)?.setView(index);
 }
 
 export function disposeTrafficSim(containerId) {
