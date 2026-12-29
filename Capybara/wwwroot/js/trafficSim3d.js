@@ -5,7 +5,13 @@
 //    speed, and flashes the speed of each vehicle passing it (like the real
 //    ones), before falling back to the average;
 //  - traffic density driven by the data: more vehicles AND slower movement as
-//    the congestion level rises (fluide = few fast cars, impossible = a jam);
+//    the congestion level rises (fluide = few fast cars, impossible = a jam).
+//    The vehicle count is a CONTINUOUS map of level + speed-vs-limit, not a
+//    step table, so small data changes visibly add/remove traffic;
+//  - motorcycles mixed into the main-avenue traffic (slightly faster, tiny
+//    silhouettes, day/night lamps like cars);
+//  - green-painted bike lanes along both curbs with their own cyclists
+//    (city scene only; the 90 dual carriageway has none);
 //  - the live axis name printed on a street sign, so the scene matches the
 //    dataset (real roads of Rennes Métropole).
 // three.js is the same self-hosted module as the dog scene.
@@ -141,6 +147,97 @@ function makeCar(night) {
         g.add(tg);
     }
     g.userData = { L, bus: isBus, headMat, tailMat };
+    return g;
+}
+
+// two-wheeler for the main avenue: slim silhouette, rider + helmet, the same
+// night lamp dots and shared glow sprites as cars (kept in traffic logic)
+function makeMotorcycle(night) {
+    const g = new THREE.Group();
+    const color = CAR_COLORS[(Math.random() * CAR_COLORS.length) | 0];
+    const wheelGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.07, 12);
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x14181f, roughness: 0.85 });
+    for (const sx of [-1, 1]) {
+        const w = new THREE.Mesh(wheelGeo, wheelMat);
+        w.rotation.x = Math.PI / 2;
+        w.position.set(sx * 0.34, 0.16, 0);
+        g.add(w);
+    }
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.18, 0.16),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.45 }));
+    body.position.y = 0.31;
+    g.add(body);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.4),
+        new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.5, metalness: 0.5 }));
+    bar.position.set(0.3, 0.44, 0);
+    g.add(bar);
+    const rider = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.46, 0.26),
+        new THREE.MeshStandardMaterial({ color: 0x2b3440, roughness: 0.8 }));
+    rider.position.set(-0.06, 0.62, 0);
+    rider.rotation.z = -0.14;
+    g.add(rider);
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8),
+        new THREE.MeshStandardMaterial({ color: 0xd8dde6, roughness: 0.25, metalness: 0.2 }));
+    helmet.position.set(0.02, 0.97, 0);
+    g.add(helmet);
+    const headMat = new THREE.MeshBasicMaterial({ color: night ? 0xfff2c0 : 0xd8dde6 });
+    const tailMat = new THREE.MeshBasicMaterial({ color: night ? 0xff4136 : 0x7a2222 });
+    const lampH = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), headMat);
+    lampH.position.set(0.42, 0.36, 0);
+    g.add(lampH);
+    const hg = new THREE.Sprite(headGlowMat);
+    hg.position.set(0.5, 0.36, 0);
+    hg.scale.set(0.5, 0.4, 1);
+    g.add(hg);
+    const lampT = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 6), tailMat);
+    lampT.position.set(-0.44, 0.38, 0);
+    g.add(lampT);
+    const tg = new THREE.Sprite(tailGlowMat);
+    tg.position.set(-0.52, 0.38, 0);
+    tg.scale.set(0.38, 0.3, 1);
+    g.add(tg);
+    g.userData = { L: 0.95, bus: false, moto: true, headMat, tailMat };
+    return g;
+}
+
+// cyclist for the green bike lanes: thin wheels, coloured frame, leaning rider
+function makeBicycle(night) {
+    const g = new THREE.Group();
+    const frameColor = [0xc0392b, 0x2a9d8f, 0x34699e, 0xe6b800, 0x2f4858][(Math.random() * 5) | 0];
+    const wheelGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.035, 12);
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1c2128, roughness: 0.8 });
+    for (const sx of [-1, 1]) {
+        const w = new THREE.Mesh(wheelGeo, wheelMat);
+        w.rotation.x = Math.PI / 2;
+        w.position.set(sx * 0.3, 0.14, 0);
+        g.add(w);
+    }
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.05, 0.05),
+        new THREE.MeshStandardMaterial({ color: frameColor, roughness: 0.4, metalness: 0.35 }));
+    frame.position.y = 0.3;
+    g.add(frame);
+    const rider = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.42, 0.2),
+        new THREE.MeshStandardMaterial({ color: 0x50586a, roughness: 0.9 }));
+    rider.position.set(-0.05, 0.55, 0);
+    rider.rotation.z = -0.4;
+    g.add(rider);
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8),
+        new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.35 }));
+    helmet.position.set(0.08, 0.84, 0);
+    g.add(helmet);
+    const headMat = new THREE.MeshBasicMaterial({ color: night ? 0xfff2c0 : 0xd8dde6 });
+    const tailMat = new THREE.MeshBasicMaterial({ color: night ? 0xff4136 : 0x7a2222 });
+    const lampH = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), headMat);
+    lampH.position.set(0.38, 0.34, 0);
+    g.add(lampH);
+    const hg = new THREE.Sprite(headGlowMat);
+    hg.position.set(0.44, 0.34, 0);
+    hg.scale.set(0.3, 0.24, 1);
+    g.add(hg);
+    const lampT = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), tailMat);
+    lampT.position.set(-0.36, 0.34, 0);
+    g.add(lampT);
+    g.userData = { L: 0.8, bus: false, bike: true, headMat, tailMat };
     return g;
 }
 
@@ -307,6 +404,24 @@ export function initTrafficSim(containerId, data) {
         sl.rotation.x = -Math.PI / 2;
         sl.position.set(0, 0.015, z);
         scene.add(sl);
+    }
+
+    // --- bike lanes: green painted strips hugging both curbs, interrupted at
+    // the junction like the sidewalks. Built before the cityGroup capture loop
+    // below, so they vanish together with the city scene in 'rapide' mode.
+    const bikeBandMat = new THREE.MeshStandardMaterial({ color: 0x2e7d4f, roughness: 0.92 });
+    const bikeEdgeMat = new THREE.MeshBasicMaterial({ color: 0xe8ecf2 });
+    for (const side of [-1, 1]) {
+        for (const [a, b] of [[-ROAD_LEN, -MEDIAN_GAP - 1.2], [MEDIAN_GAP + 1.2, ROAD_LEN]]) {
+            const band = new THREE.Mesh(new THREE.PlaneGeometry(b - a, 0.92), bikeBandMat);
+            band.rotation.x = -Math.PI / 2;
+            band.position.set((a + b) / 2, 0.013, side * 5.72);
+            scene.add(band);
+            const edge = new THREE.Mesh(new THREE.PlaneGeometry(b - a, 0.06), bikeEdgeMat);
+            edge.rotation.x = -Math.PI / 2;
+            edge.position.set((a + b) / 2, 0.016, side * 5.24);
+            scene.add(edge);
+        }
     }
 
     // --- buildings (Rennes: grey stone + red brick + timber accents) ---
@@ -699,7 +814,9 @@ export function initTrafficSim(containerId, data) {
         const lanes = modeLanes();
         const laneZ = lanes[lane % lanes.length];
         const d = laneZ < 0 ? 1 : -1;   // France drives on the RIGHT: z<0 goes +X
-        const car = makeCar(state.night);
+        // one rider in five uses the main avenue on two wheels
+        const car = (Math.random() < (state.mode === 'rapide' ? 0.18 : 0.22))
+            ? makeMotorcycle(state.night) : makeCar(state.night);
         car.position.z = laneZ;
         car.rotation.y = d > 0 ? 0 : Math.PI;
         const x = forcedX !== undefined ? forcedX : -d * (ROAD_LEN + Math.random() * 10);
@@ -709,7 +826,20 @@ export function initTrafficSim(containerId, data) {
         return cars[cars.length - 1];
     }
 
-    function laneTarget() { return LEVELS[signData.level] ?? LEVELS[1]; }
+    // Continuous density: blend the congestion level (0..4) with how far the
+    // live average speed sits below the limit. Every nudge in the data shows
+    // up as visibly more/fewer vehicles AND a matching crawl/cruise pace.
+    function laneTarget() {
+        const d = signData;
+        const cLevel = Math.min(1, Math.max(0, d.level / 4));
+        const cSpeed = Math.min(1, Math.max(0, 1 - d.avgSpeed / Math.max(20, d.limit)));
+        const c = 0.55 * cLevel + 0.45 * cSpeed;
+        return {
+            cars: Math.round(6 + 26 * c),
+            speed: Math.max(0.1, 0.95 - 0.82 * Math.pow(c, 1.4)),
+            color: (LEVELS[d.level] ?? LEVELS[1]).color,
+        };
+    }
 
     function retargetTraffic() {
         const target = laneTarget();
@@ -726,6 +856,7 @@ export function initTrafficSim(containerId, data) {
         cityGroup.visible = !rapide;
         hwGroup.visible = rapide;
         for (const cc of crossCars) cc.mesh.visible = !rapide;
+        for (const b of bikes) b.mesh.visible = !rapide;
         // rebuild the main traffic on the new lane layout
         for (const c of cars) roadGroup.remove(c.mesh);
         cars.length = 0;
@@ -749,6 +880,25 @@ export function initTrafficSim(containerId, data) {
         car.position.set((i % 2 === 0 ? 1.85 : -1.85), 0, d * (10 + i * 7));
         roadGroup.add(car);
         crossCars.push({ mesh: car, dir: d, z: car.position.z });
+    }
+
+    // --- cyclists riding the green bands (city scene only; applyMode hides
+    // them on the dual carriageway). They halt at a bike box just ahead of
+    // the car stop line, then cross with the main green.
+    const bikes = [];
+    {
+        const rngB = mulberry(7721);
+        for (let i = 0; i < 6; i++) {
+            const bike = makeBicycle(state.night);
+            const side = i % 2 === 0 ? -1 : 1;      // one band per direction
+            const dir = side < 0 ? 1 : -1;          // right-hand traffic
+            bike.position.z = side * 5.72;
+            bike.rotation.y = dir > 0 ? 0 : Math.PI;
+            const x = (rngB() * 2 - 1) * (ROAD_LEN - 2);
+            bike.position.x = x;
+            roadGroup.add(bike);
+            bikes.push({ mesh: bike, dir, x, side });
+        }
     }
 
     function normalize(d) {
@@ -819,7 +969,9 @@ export function initTrafficSim(containerId, data) {
         const GATE = state.mode === 'rapide' ? 1e9 : MEDIAN_GAP + 6.3;
         for (const c of cars) {
             const wave = jam ? (0.55 + 0.45 * Math.sin((c.x - nowMs / 900) * 0.9)) : 1;
-            const v = BASE_SPEED * cfg.speed * laneSpeedScale() * wave * (0.85 + 0.3 * (c.mesh.userData.bus ? 0.8 : 1)) * 0.95;
+            const kind = c.mesh.userData;
+            const v = BASE_SPEED * cfg.speed * laneSpeedScale() * wave
+                * (kind.moto ? 1.25 : (0.85 + 0.3 * (kind.bus ? 0.8 : 1))) * 0.95;
             const prevX = c.x;
             c.x += c.dir * v * dt;
             c.kmh = Math.abs(v) / BASE_SPEED * 60;
@@ -894,6 +1046,32 @@ export function initTrafficSim(containerId, data) {
                 if (gap > 0 && gap < 2.4) {
                     a.z = b.z + a.dir * 2.4;
                     a.mesh.position.z = a.z;
+                }
+            }
+        }
+
+        // cyclists: even pace, own bike box a little ahead of the car stop
+        // line, wrap at the scene edges; skipped entirely on the highway
+        if (state.mode === 'ville') {
+            const bikeGate = GATE - 1.4;
+            for (const b of bikes) {
+                const gateX = b.dir > 0 ? -bikeGate : bikeGate;
+                const waiting = !mainGo && (b.dir > 0 ? b.x < gateX : b.x > gateX);
+                const v = waiting ? 0 : 3.1 * (state.rain ? 0.8 : 1);
+                b.x += b.dir * v * dt;
+                b.mesh.position.x = b.x;
+                if (b.x > ROAD_LEN + 2) b.x = -(ROAD_LEN + 2);
+                if (b.x < -(ROAD_LEN + 2)) b.x = ROAD_LEN + 2;
+            }
+            // keep riders spaced on the same band (no tandem interpenetration)
+            for (const a of bikes) {
+                for (const o of bikes) {
+                    if (o === a || o.side !== a.side) continue;
+                    const gap = (a.x - o.x) * a.dir; // >0 when o is ahead of a
+                    if (gap > 0 && gap < 2.1) {
+                        a.x = o.x + a.dir * 2.1;
+                        a.mesh.position.x = a.x;
+                    }
                 }
             }
         }
@@ -1031,6 +1209,10 @@ export function initTrafficSim(containerId, data) {
         for (const cc of crossCars) {
             cc.mesh.userData.headMat.color.setHex(state.night ? 0xfff2c0 : 0xd8dde6);
             cc.mesh.userData.tailMat.color.setHex(state.night ? 0xff4136 : 0x7a2222);
+        }
+        for (const b of bikes) {
+            b.mesh.userData.headMat.color.setHex(state.night ? 0xfff2c0 : 0xd8dde6);
+            b.mesh.userData.tailMat.color.setHex(state.night ? 0xff4136 : 0x7a2222);
         }
     }
 
