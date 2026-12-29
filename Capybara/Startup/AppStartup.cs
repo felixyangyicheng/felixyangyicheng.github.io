@@ -25,7 +25,12 @@ public static class AppStartup
         services.AddSingleton(sp => AppUrls.FromConfiguration(sp.GetRequiredService<IConfiguration>()));
 
         services.AddSingleton<HashServiceFactory>();
-        services.AddSingleton<MarkdownCacheService>();
+        // Scoped, not singleton: it captures the SCOPED HttpClient, and singleton
+        // injection of a scoped service trips ServiceProvider validation in the
+        // browser Development environment (ScopedInSingletonException). In WASM
+        // there is exactly one app scope, so the rendered-HTML cache still lives
+        // for the whole session.
+        services.AddScoped<MarkdownCacheService>();
         services.AddSingleton<LazyLoader>();
 
         services.AddTransient<IMakerService, MakerService>();
