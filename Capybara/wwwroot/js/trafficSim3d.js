@@ -25,6 +25,7 @@ const LEVELS = {
 const CAR_COLORS = [0xd8dde6, 0x2f4858, 0xc0392b, 0xe6b800, 0x34699e, 0x7a8a99, 0xffffff, 0x2a9d8f];
 
 const ROAD_HALF = 6.2;          // half-width of the main boulevard (carriageway)
+const MEDIAN_GAP = 7;           // half-length of the open junction box
 const LANE_OFFSETS = [-4.35, -2.15, 2.15, 4.35]; // two lanes per direction
 const BASE_SPEED = 8.5;         // scene units/s at 60 km/h
 const RADAR_X = 9.5;            // x of the radar along the approach lane
@@ -208,14 +209,23 @@ export function initTrafficSim(containerId, data) {
     // NB: a PlaneGeometry stands VERTICAL by default; rotation.x lays it flat.
     // Rotating only around Y (the previous bug) left it as a 68 m tall asphalt
     // WALL across the scene — the "black curtain cutting the road" report.
+    // y is ABOVE the main road (was below, hidden under it — which is why the
+    // crossroads "never appeared"): the side road now visibly crosses over.
     crossRoad.rotation.x = -Math.PI / 2;
-    crossRoad.position.y = 0.004;
+    crossRoad.position.y = 0.009;
     scene.add(crossRoad);
+
+    // junction pad: one darker square unifying the box so the crossing reads
+    // as an intersection rather than two strips of different height
+    const junction = new THREE.Mesh(new THREE.PlaneGeometry(2 * MEDIAN_GAP + 2.6, (ROAD_HALF + 1.4) * 2),
+        new THREE.MeshStandardMaterial({ color: 0x33383f, roughness: 0.9 }));
+    junction.rotation.x = -Math.PI / 2;
+    junction.position.y = 0.012;
+    scene.add(junction);
 
     // median with shrubs — OPEN at the intersection (real crossroads have no
     // median through the box; earlier versions let cross traffic plough through
     // it, which read as cars crossing the boulevard out of nowhere)
-    const MEDIAN_GAP = 7;
     for (const [a, b] of [[-ROAD_LEN, -MEDIAN_GAP], [MEDIAN_GAP, ROAD_LEN]]) {
         const median = new THREE.Mesh(new THREE.BoxGeometry(b - a, 0.12, 0.9),
             new THREE.MeshStandardMaterial({ color: 0x9aa46a, roughness: 1 }));
@@ -348,29 +358,23 @@ export function initTrafficSim(containerId, data) {
     }
 
     // ---- zebra crossings flanking the intersection --------------------------
-    // Stripes run PARALLEL to traffic (long axis along the road they cross the
-    // vehicles on) and repeat along the pedestrians' walking direction — a
-    // previous version had the two axes swapped, which read as a wrong
-    // zebra orientation. Here: crossing the boulevard (traffic along x) =
-    // stripes long in x, spaced in z, just east/west of the open box;
-    // crossing the side road (traffic along z) = stripes long in z, spaced
-    // in x, north/south of the box.
+    // Per user spec: each white bar spans ACROSS the roadway it serves; the
+    // bars of one crossing are stacked along the approach direction.
+    // Boulevard (traffic along x): bars long in z (full carriageway),
+    // stacked in x just outside the junction box. Side road (traffic along z):
+    // bars long in x (full width), stacked in z.
     const zebraMat = new THREE.MeshBasicMaterial({ color: 0xdfe6ee });
-    const zebraX = MEDIAN_GAP + 2.6;   // centre line of each boulevard zebra
-    const zebraZ = MEDIAN_GAP + 0.9;   // centre line of each side-road zebra
     for (const s of [-1, 1]) {
-        // pedestrians walking along z across the boulevard
-        for (let i = 0; i < 12; i++) {
-            const bar = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.5), zebraMat);
+        for (let i = 0; i < 7; i++) {
+            const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.55, ROAD_HALF * 2 - 0.4), zebraMat);
             bar.rotation.x = -Math.PI / 2;
-            bar.position.set(s * zebraX, 0.016, -ROAD_HALF + 0.6 + i * ((ROAD_HALF * 2 - 1.2) / 11));
+            bar.position.set(s * (MEDIAN_GAP + 1.6 + i * 0.95), 0.014, 0);
             scene.add(bar);
         }
-        // pedestrians walking along x across the side road
-        for (let i = 0; i < 6; i++) {
-            const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 2.2), zebraMat);
+        for (let i = 0; i < 5; i++) {
+            const bar = new THREE.Mesh(new THREE.PlaneGeometry(7.4 - 0.8, 0.5), zebraMat);
             bar.rotation.x = -Math.PI / 2;
-            bar.position.set(-3.3 + i * 1.32, 0.016, s * zebraZ);
+            bar.position.set(0, 0.014, s * (ROAD_HALF + 2.0 + i * 0.9));
             scene.add(bar);
         }
     }
@@ -393,7 +397,8 @@ export function initTrafficSim(containerId, data) {
         const crossing = i < 3;
         const side = i % 2 === 0 ? 1 : -1;
         if (crossing) {
-            g.position.set((i % 2 === 0 ? -1 : 1) * (MEDIAN_GAP + 3.2), 0, side * (ROAD_HALF + 2.4));
+            // walking across the boulevard on the stacked-bars zebra at x ≈ ±11
+            g.position.set((i % 2 === 0 ? -1 : 1) * (MEDIAN_GAP + 3.6), 0, side * (ROAD_HALF + 2.4));
             peds.push({ mesh: g, mode: 'cross', dir: side, t: Math.random() * 10, speed: 1.15 });
         } else {
             const z = side * (ROAD_HALF + 1.1 + (i % 2) * 1.2);
@@ -403,38 +408,7 @@ export function initTrafficSim(containerId, data) {
         pedGroup.add(g);
     }
 
-    // ---- tram line down the median (Rennes-style yellow tram) ----
-    const railMat = new THREE.MeshStandardMaterial({ color: 0x8a919c, metalness: 0.7, roughness: 0.35 });
-    for (const rz of [-0.3, 0.3]) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(ROAD_LEN * 2, 0.05, 0.1), railMat);
-        rail.position.set(0, 0.15, rz);
-        scene.add(rail);
-    }
-    const tram = new THREE.Group();
-    const tramBodyMat = new THREE.MeshStandardMaterial({ color: 0xd7c654, roughness: 0.45, metalness: 0.25 });
-    const tramGlassMat = new THREE.MeshStandardMaterial({ color: 0x22314a, roughness: 0.15, metalness: 0.4 });
-    for (const cxOff of [-2.3, 1.9]) {
-        const car = new THREE.Mesh(new THREE.BoxGeometry(4.1, 1.5, 0.95), tramBodyMat);
-        car.position.set(cxOff, 0.95, 0);
-        tram.add(car);
-        const band = new THREE.Mesh(new THREE.BoxGeometry(4.12, 0.45, 0.97), tramGlassMat);
-        band.position.set(cxOff, 1.25, 0);
-        tram.add(band);
-    }
-    const pantograph = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, 0.7), railMat);
-    pantograph.position.set(-2.3, 1.9, 0);
-    tram.add(pantograph);
-    const tramLampMat = new THREE.MeshBasicMaterial({ color: 0xfff2c0 });
-    const tramTailMat = new THREE.MeshBasicMaterial({ color: 0x992222 });
-    for (const [mat, ox] of [[tramLampMat, 4.4], [tramTailMat, -4.5]]) {
-        const l = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), mat);
-        l.position.set(ox, 0.75, 0);
-        tram.add(l);
-    }
-    tram.position.y = 0.05;
-    tram.position.x = -20;
-    scene.add(tram);
-    let tramX = -20, tramDir = 1;
+    // ---- (tram removed per user request — the boulevard keeps two roads only) ----
 
     // ---- rain particles ----
     const RAIN_N = 900;
@@ -471,7 +445,6 @@ export function initTrafficSim(containerId, data) {
         lampHeadMat.color.setHex(n ? 0xfff2c0 : 0x9aa0a8);
         for (const gl of lampGlows) gl.material.opacity = n ? 0.55 : 0;
         for (const rf of lampRefls) rf.material.opacity = r ? 0.30 : 0;
-        tramLampMat.color.setHex(n ? 0xfff6cf : 0xd8dde6);
         rainPoints.visible = r;
     }
     applyTimeOfDay();
@@ -743,16 +716,7 @@ export function initTrafficSim(containerId, data) {
             }
         }
 
-        // tram: runs with the main flow, waits before the box on red
-        const tramFront = tramX + tramDir * 4.6;
-        const tramBlocked = !mainGo && ((tramDir > 0 && tramFront > -GATE - 0.4 && tramX < 0)
-            || (tramDir < 0 && tramFront < GATE + 0.4 && tramX > 0));
-        if (!tramBlocked) {
-            tramX += tramDir * 5.2 * dt;
-        }
-        if (tramX > ROAD_LEN - 2) { tramDir = -1; tram.rotation.y = Math.PI; }
-        if (tramX < -(ROAD_LEN - 2)) { tramDir = 1; tram.rotation.y = 0; }
-        tram.position.x = tramX;
+        // tram removed from the median per user request
 
         // rain streaks fall (only pay for it when visible)
         if (state.rain) {
