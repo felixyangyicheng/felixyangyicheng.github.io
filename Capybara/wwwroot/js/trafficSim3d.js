@@ -160,6 +160,7 @@ export function initTrafficSim(containerId, data) {
     const state = {
         night: (hour < 7 || hour >= 19),
         rain: false,
+        mode: 'ville',        // 'ville' = 50 city crossroads | 'rapide' = 90 dual carriageway
     };
 
     // Orbit rig (shared with the network view's interaction model):
@@ -256,14 +257,16 @@ export function initTrafficSim(containerId, data) {
             scene.add(sw);
         }
     }
+    // stop lines sit BEFORE the zebra crossings (cars halt in front of
+    // pedestrians, not at the junction mouth as before)
     const stopMat = new THREE.MeshBasicMaterial({ color: 0xe8ecf2 });
-    for (const [x, z0, z1] of [[-MEDIAN_GAP - 0.5, -ROAD_HALF + 0.2, -0.5], [MEDIAN_GAP + 0.2, 0.5, ROAD_HALF - 0.2]]) {
+    for (const [x, z0, z1] of [[-(MEDIAN_GAP + 5.5), -ROAD_HALF + 0.2, -0.5], [MEDIAN_GAP + 5.3, 0.5, ROAD_HALF - 0.2]]) {
         const sl = new THREE.Mesh(new THREE.PlaneGeometry(0.35, z1 - z0), stopMat);
         sl.rotation.x = -Math.PI / 2;
         sl.position.set(x, 0.015, (z0 + z1) / 2);
         scene.add(sl);
     }
-    for (const z of [-MEDIAN_GAP - 0.5, MEDIAN_GAP + 0.2]) {
+    for (const z of [-(MEDIAN_GAP + 5.5), MEDIAN_GAP + 5.3]) {
         const sl = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.35), stopMat);
         sl.rotation.x = -Math.PI / 2;
         sl.position.set(0, 0.015, z);
@@ -325,7 +328,9 @@ export function initTrafficSim(containerId, data) {
     const lampGlows = [];
     const lampRefls = [];
     for (const side of [-1, 1]) {
-        for (let x = -24; x <= 24; x += 12) {
+        // avoid x=0 and |x|<6: a lamp there would stand in the middle of the
+        // crossing road (the corner pole the user spotted)
+        for (const x of [-30, -18, -7.5, 7.5, 18, 30]) {
             const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 5.6, 8), lampPoleMat);
             pole.position.set(x, 2.8, side * (ROAD_HALF + 4.6));
             lampGroup.add(pole);
@@ -357,24 +362,24 @@ export function initTrafficSim(containerId, data) {
         }
     }
 
-    // ---- zebra crossings flanking the intersection --------------------------
-    // Per user spec: each white bar spans ACROSS the roadway it serves; the
-    // bars of one crossing are stacked along the approach direction.
-    // Boulevard (traffic along x): bars long in z (full carriageway),
-    // stacked in x just outside the junction box. Side road (traffic along z):
-    // bars long in x (full width), stacked in z.
+    // ---- zebra crossings ------------------------------------------------------
+    // Per user: bars run along the direction of traffic and are repeated
+    // ACROSS the pedestrian path (rotate-90 of the previous layout). Bars sit
+    // between the junction and the stop line so cars halt in front of them.
+    // Boulevard (traffic along x): bars long in x, stacked along z.
+    // Side road (traffic along z): bars long in z, stacked along x.
     const zebraMat = new THREE.MeshBasicMaterial({ color: 0xdfe6ee });
     for (const s of [-1, 1]) {
-        for (let i = 0; i < 7; i++) {
-            const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.55, ROAD_HALF * 2 - 0.4), zebraMat);
+        for (let i = 0; i < 12; i++) {
+            const bar = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.5), zebraMat);
             bar.rotation.x = -Math.PI / 2;
-            bar.position.set(s * (MEDIAN_GAP + 1.6 + i * 0.95), 0.014, 0);
+            bar.position.set(s * (MEDIAN_GAP + 2.6), 0.014, -ROAD_HALF + 0.6 + i * ((ROAD_HALF * 2 - 1.2) / 11));
             scene.add(bar);
         }
-        for (let i = 0; i < 5; i++) {
-            const bar = new THREE.Mesh(new THREE.PlaneGeometry(7.4 - 0.8, 0.5), zebraMat);
+        for (let i = 0; i < 6; i++) {
+            const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 3.4), zebraMat);
             bar.rotation.x = -Math.PI / 2;
-            bar.position.set(0, 0.014, s * (ROAD_HALF + 2.0 + i * 0.9));
+            bar.position.set(-3.3 + i * 1.32, 0.014, s * (MEDIAN_GAP + 2.6));
             scene.add(bar);
         }
     }
@@ -397,8 +402,8 @@ export function initTrafficSim(containerId, data) {
         const crossing = i < 3;
         const side = i % 2 === 0 ? 1 : -1;
         if (crossing) {
-            // walking across the boulevard on the stacked-bars zebra at x ≈ ±11
-            g.position.set((i % 2 === 0 ? -1 : 1) * (MEDIAN_GAP + 3.6), 0, side * (ROAD_HALF + 2.4));
+            // walking across the boulevard on the zebra at x ≈ ±9.6
+            g.position.set((i % 2 === 0 ? -1 : 1) * (MEDIAN_GAP + 2.6), 0, side * (ROAD_HALF + 2.4));
             peds.push({ mesh: g, mode: 'cross', dir: side, t: Math.random() * 10, speed: 1.15 });
         } else {
             const z = side * (ROAD_HALF + 1.1 + (i % 2) * 1.2);
@@ -427,12 +432,74 @@ export function initTrafficSim(containerId, data) {
     rainPoints.visible = false;
     scene.add(rainPoints);
 
+    // ---- alternative scene: 90 km/h dual carriageway, both directions
+    // physically separated by a continuous concrete median barrier (the
+    // "deux chaussées fermées" layout matching the 77-90 km/h average speeds
+    // the featured axes actually report) ----
+    const hwGroup = new THREE.Group();
+    {
+        const hwAsphalt = new THREE.MeshStandardMaterial({ color: 0x33383f, roughness: 0.95 });
+        for (const z of [-2.2, 2.2]) {
+            const strip = new THREE.Mesh(new THREE.PlaneGeometry(3.8, ROAD_LEN * 2), hwAsphalt);
+            strip.rotation.x = -Math.PI / 2;
+            strip.position.set(0, 0.006, z);
+            hwGroup.add(strip);
+            // outer guardrail
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(ROAD_LEN * 2, 0.34, 0.1), lampPoleMat);
+            rail.position.set(0, 0.45, z + (z < 0 ? -2.1 : 2.1));
+            hwGroup.add(rail);
+            for (let x = -33; x <= 33; x += 3) {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.45, 0.08), lampPoleMat);
+                post.position.set(x, 0.25, z + (z < 0 ? -2.1 : 2.1));
+                hwGroup.add(post);
+            }
+        }
+        // continuous concrete median — the "closure" between the two carriageways
+        const jersey = new THREE.Mesh(new THREE.BoxGeometry(ROAD_LEN * 2, 0.8, 0.45),
+            new THREE.MeshStandardMaterial({ color: 0xb6bac0, roughness: 0.9 }));
+        jersey.position.set(0, 0.4, 0);
+        hwGroup.add(jersey);
+        // 90 km/h round signs facing each carriageway
+        const c90 = document.createElement('canvas');
+        c90.width = c90.height = 128;
+        {
+            const x2 = c90.getContext('2d');
+            x2.fillStyle = '#fff'; x2.fillRect(0, 0, 128, 128);
+            x2.strokeStyle = '#d62828'; x2.lineWidth = 16;
+            x2.beginPath(); x2.arc(64, 64, 52, 0, Math.PI * 2); x2.stroke();
+            x2.fillStyle = '#16233a'; x2.textAlign = 'center'; x2.textBaseline = 'middle';
+            x2.font = '900 56px Arial'; x2.fillText('90', 64, 68);
+        }
+        const t90 = new THREE.CanvasTexture(c90);
+        t90.colorSpace = THREE.SRGBColorSpace;
+        for (const [x, z, yaw] of [[16, -4.9, 0], [-16, 4.9, Math.PI]]) {
+            const face = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1),
+                new THREE.MeshBasicMaterial({ map: t90, side: THREE.DoubleSide }));
+            face.position.set(x, 1.9, z); face.rotation.y = yaw;
+            hwGroup.add(face);
+            const hp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.4, 8), lampPoleMat);
+            hp.position.set(x, 0.7, z); hwGroup.add(hp);
+        }
+        // roadside tree line, kept farther out than in the city
+        for (const z of [-9, 9]) {
+            for (let x = -32; x <= 32; x += 8) {
+                const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 1.3, 8), trunkMat);
+                tr.position.set(x + (z % 16), 0.65, z); hwGroup.add(tr);
+                const cr = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), leafMat);
+                cr.position.set(x + (z % 16), 2.3, z); hwGroup.add(cr);
+            }
+        }
+    }
+    hwGroup.visible = false;
+    scene.add(hwGroup);
+
     // ---- apply day/night + weather to every material in one place ----
     function applyTimeOfDay() {
         const n = state.night, r = state.rain;
         scene.background.copy(n ? skyNight : (r ? skyRain : skyDay));
         scene.fog.color.copy(scene.background);
-        scene.fog.far = r ? 48 : 70;
+        scene.fog.near = r ? 18 : 40;
+        scene.fog.far = r ? 90 : 150;
         sun.intensity = n ? 0.30 : (r ? 1.2 : 2.4);
         sun.color.setHex(n ? 0x9db8d8 : 0xfff3dc);
         hemi.intensity = n ? 0.32 : (r ? 0.7 : 1.1);
@@ -449,17 +516,26 @@ export function initTrafficSim(containerId, data) {
     }
     applyTimeOfDay();
 
-    // --- street sign with the LIVE axis name (searched/displayed per data) ---
+    // ---- group every city/intersection element so the whole streetscape can
+    // be swapped for the 90 km/h dual-carriageway scene on demand ----
+    const cityGroup = new THREE.Group();
+    const keepShared = new Set([sun, hemi, grass]);
+    for (const obj of [...scene.children]) {
+        if (!keepShared.has(obj) && obj !== hwGroup) { scene.remove(obj); cityGroup.add(obj); }
+    }
+    scene.add(cityGroup);
+
+    // ---- street sign with the LIVE axis name (searched/displayed per data) ---
     const signData = normalize(data);
     const namePlate = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9),
         new THREE.MeshBasicMaterial({ map: streetNameTexture(signData.axis), side: THREE.DoubleSide }));
     namePlate.position.set(-6.5, 2.6, -(ROAD_HALF + 2.2));
     namePlate.rotation.y = Math.PI * 0.12;
-    scene.add(namePlate);
+    cityGroup.add(namePlate);
     const signPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8),
         new THREE.MeshStandardMaterial({ color: 0x8a919c }));
     signPole.position.set(-6.5, 1.1, -(ROAD_HALF + 2.2));
-    scene.add(signPole);
+    cityGroup.add(signPole);
 
     // --- radar pedagogique (speed feedback sign) on the +X approach ---
     const radarCanvas = document.createElement('canvas');
@@ -470,7 +546,7 @@ export function initTrafficSim(containerId, data) {
     let radarShownSpeed = signData.avgSpeed, radarHoldUntil = 0;
     function paintRadar(nowMs) {
         const shown = nowMs < radarHoldUntil ? radarShownSpeed : signData.avgSpeed;
-        ledText(radarCtx, 256, 192, shown, signData.limit);
+        ledText(radarCtx, 256, 192, shown, effLimit());
         radarTexture.needsUpdate = true;
     }
     const radarPanel = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 0.14),
@@ -515,7 +591,7 @@ export function initTrafficSim(containerId, data) {
         green.position.set(0, 2.6, lampZ); grp.add(green);
         grp.position.set(x, 0, z);
         grp.rotation.y = faceYaw; // lamps look back at the approaching traffic
-        scene.add(grp);
+        cityGroup.add(grp);
         signals.push({ red, amber, green, main });
     }
     const HALF = Math.PI / 2;
@@ -529,15 +605,20 @@ export function initTrafficSim(containerId, data) {
     scene.add(roadGroup);
     const cars = [];   // {mesh, lane, dir, x, speedUnits, kmh, passed}
 
+    // lane tables per mode: city = 4 lanes around the median; rapide = one
+    // lane per direction on the separated carriageways (z = ∓2.2)
+    function modeLanes() { return state.mode === 'rapide' ? [-2.2, 2.2] : LANE_OFFSETS; }
+    function laneSpeedScale() { return state.mode === 'rapide' ? 1.55 : 1; }
+    function effLimit() { return state.mode === 'rapide' ? 90 : signData.limit; }
+
     function spawnCar(lane, forcedX) {
-        const dir = lane < 0 ? 1 : -1; // left half of the median drives +X… (France: right side)
-        // France drives on the RIGHT: lanes with z<0 go -X? Keep: z<0 => dir=+1 toward +X.
+        const lanes = modeLanes();
+        const laneZ = lanes[lane % lanes.length];
+        const d = laneZ < 0 ? 1 : -1;   // France drives on the RIGHT: z<0 goes +X
         const car = makeCar(state.night);
-        const laneZ = LANE_OFFSETS[lane & 3];
-        const d = laneZ < 0 ? 1 : -1;
         car.position.z = laneZ;
         car.rotation.y = d > 0 ? 0 : Math.PI;
-        const x = forcedX !== undefined ? forcedX : -dir * (ROAD_LEN + Math.random() * 10);
+        const x = forcedX !== undefined ? forcedX : -d * (ROAD_LEN + Math.random() * 10);
         car.position.x = x;
         roadGroup.add(car);
         cars.push({ mesh: car, lane, dir: d, x, kmh: 0, passed: false });
@@ -553,6 +634,26 @@ export function initTrafficSim(containerId, data) {
             const c = cars.pop();
             roadGroup.remove(c.mesh);
         }
+    }
+
+    // ---- scene mode: city crossroads (50) ⇔ 90 dual carriageway -----------
+    function applyMode() {
+        const rapide = state.mode === 'rapide';
+        cityGroup.visible = !rapide;
+        hwGroup.visible = rapide;
+        for (const cc of crossCars) cc.mesh.visible = !rapide;
+        // rebuild the main traffic on the new lane layout
+        for (const c of cars) roadGroup.remove(c.mesh);
+        cars.length = 0;
+        const lanes = modeLanes();
+        const n = Math.round(laneTarget().cars * (rapide ? 0.7 : 1));
+        for (let i = 0; i < n; i++) {
+            const c = spawnCar(i % lanes.length, (Math.random() * 2 - 1) * ROAD_LEN);
+            if (c.dir > 0 && c.x > RADAR_X) c.passed = true;
+        }
+        // hide the junction gate markings implicitly via cityGroup; radar stays
+        paintRadar(performance.now());
+        if (reducedMotion) { frameStep(0.016, performance.now()); renderer.render(scene, camera); }
     }
 
     // cross-road vehicles (few, obey the signal)
@@ -613,19 +714,23 @@ export function initTrafficSim(containerId, data) {
 
         const cfg = laneTarget();
         // maintain density: spawn at the far end only into a free slot
-        if (cars.length < cfg.cars && Math.random() < 0.7) {
-            const lane = (Math.random() * 4) | 0;
-            const z = LANE_OFFSETS[lane & 3];
+        const laneCount = modeLanes().length;
+        const want = Math.round(cfg.cars * (state.mode === 'rapide' ? 0.7 : 1));
+        if (cars.length < want && Math.random() < 0.7) {
+            const lane = (Math.random() * laneCount) | 0;
+            const z = modeLanes()[lane];
             const dir = z < 0 ? 1 : -1;
             const entry = -dir * (ROAD_LEN + 3);
             if (laneFree(lane, entry, dir)) spawnCar(lane, entry);
         }
 
-        const jam = signData.level >= 2;
-        const GATE = MEDIAN_GAP + 0.9;
+        const jam = signData.level >= 2 && state.mode === 'ville';
+        // stopping gate = in front of the zebra + its stop line; the 90 dual
+        // carriageway has no junction, hence no gate
+        const GATE = state.mode === 'rapide' ? 1e9 : MEDIAN_GAP + 6.3;
         for (const c of cars) {
             const wave = jam ? (0.55 + 0.45 * Math.sin((c.x - nowMs / 900) * 0.9)) : 1;
-            const v = BASE_SPEED * cfg.speed * wave * (0.85 + 0.3 * (c.mesh.userData.bus ? 0.8 : 1)) * 0.95;
+            const v = BASE_SPEED * cfg.speed * laneSpeedScale() * wave * (0.85 + 0.3 * (c.mesh.userData.bus ? 0.8 : 1)) * 0.95;
             const prevX = c.x;
             c.x += c.dir * v * dt;
             c.kmh = Math.abs(v) / BASE_SPEED * 60;
@@ -663,7 +768,7 @@ export function initTrafficSim(containerId, data) {
         // platoon chain per lane (fixes order once, no oscillation, no
         // overlaps, bus lengths respected) — this is what replaces the old
         // pairwise nudge that let buses rear-end cars
-        for (let lane = 0; lane < 4; lane++) {
+        for (let lane = 0; lane < laneCount; lane++) {
             const list = cars.filter(c => c.lane === lane);
             if (list.length < 2) continue;
             const dir = list[0].dir;
@@ -680,11 +785,12 @@ export function initTrafficSim(containerId, data) {
         }
 
         for (const cc of crossCars) {
-            // dir +1 travels from +z toward -z; halt at its stop line on red
-            const stopZ = cc.dir > 0 ? GATE + 1.7 : -(GATE + 1.7);
+            // dir +1 travels from +z toward -z; halt at its stop line (before
+            // the zebra) on red
+            const stopZ = cc.dir > 0 ? GATE + 0.3 : -(GATE + 0.3);
             const approaching = cc.dir > 0
-                ? cc.z > stopZ && cc.z - stopZ < 2.6
-                : cc.z < stopZ && stopZ - cc.z < 2.6;
+                ? cc.z > stopZ && cc.z - stopZ < 3.2
+                : cc.z < stopZ && stopZ - cc.z < 3.2;
             const v = (!crossGo && approaching) ? 0 : 3.0;
             cc.z += (cc.dir > 0 ? -v : v) * dt;
             if (cc.z < -(ROAD_LEN + 8)) cc.z = ROAD_LEN + 8;
@@ -810,15 +916,9 @@ export function initTrafficSim(containerId, data) {
         instances.delete(containerId);
     }
 
-    // seed initial traffic so the first frame is already alive
-    {
-        const cfg = laneTarget();
-        for (let i = 0; i < Math.min(cfg.cars, 18); i++) {
-            const c = spawnCar((Math.random() * 4) | 0, (Math.random() * 2 - 1) * ROAD_LEN);
-            if (c.dir > 0 && c.x > RADAR_X) c.passed = true;
-        }
-    }
-    retargetTraffic();
+    // seed initial traffic so the first frame is already alive (applyMode
+    // also (re)builds the fleet for the current scene mode)
+    applyMode();
 
     if (reducedMotion) { frameStep(0.016, performance.now()); applyCamera(); renderer.render(scene, camera); }
     else rafId = requestAnimationFrame(loop);
@@ -855,13 +955,18 @@ export function initTrafficSim(containerId, data) {
             }
         },
         setOption(key, value) {
+            if (key === 'mode') {
+                state.mode = value === 'rapide' ? 'rapide' : 'ville';
+                applyMode();
+                return;
+            }
             if (key !== 'night' && key !== 'rain') return;
             state[key] = !!value;
             applyTimeOfDay();
             if (key === 'night') applyCarLights();
             if (reducedMotion) { frameStep(0.016, performance.now()); renderer.render(scene, camera); }
         },
-        getState() { return { night: state.night, rain: state.rain }; },
+        getState() { return { night: state.night, rain: state.rain, mode: state.mode }; },
         dispose,
     };
     instances.set(containerId, api);

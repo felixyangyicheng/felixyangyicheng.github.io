@@ -11,6 +11,9 @@
         <button type="button" class="cdl-s-view @(_rain ? "active" : "")" @onclick="ToggleRainAsync">
             Pluie ☂
         </button>
+        <button type="button" class="cdl-s-view @(_rapide ? "active" : "")" @onclick="ToggleModeAsync">
+            @(_rapide ? "Voie rapide 90" : "Ville 50")
+        </button>
     </div>
     <div class="cdl-s-views">
         @for (var i = 0; i < ViewNames.Length; i++)
@@ -48,6 +51,7 @@
     // label matches the scene on first paint.
     private bool _night = DateTime.Now.Hour < 7 || DateTime.Now.Hour >= 19;
     private bool _rain;
+    private bool _rapide;
 
     private IJSObjectReference? _module;
     private Capybara.Services.Traffic.TrafficRoad? _featured;
@@ -64,7 +68,13 @@
         await SetOptionAsync("rain", _rain);
     }
 
-    private async Task SetOptionAsync(string key, bool value)
+    private async Task ToggleModeAsync()
+    {
+        _rapide = !_rapide;
+        await SetOptionAsync("mode", _rapide ? "rapide" : "ville");
+    }
+
+    private async Task SetOptionAsync(string key, object value)
     {
         if (_module is null)
         {
