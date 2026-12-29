@@ -7,6 +7,7 @@
 <MudSnackbarProvider />
 <PWAUpdater />
 <MudLayout>
+    <a class="cdl-skip-link" href="#cdl-content">Aller au contenu</a>
     <MudAppBar Elevation="0" Class="cdl-appbar">
         <MudIconButton Icon="@Icons.Material.Filled.Menu"
                        Color="Color.Inherit"
@@ -34,7 +35,7 @@
     <MudDrawer @bind-Open="@_drawerOpen" Elevation="1" Breakpoint="Breakpoint.Md" ClipMode="DrawerClipMode.Always">
         <NavMenu />
     </MudDrawer>
-    <MudMainContent Class="cdl-main">
+    <MudMainContent Class="cdl-main" id="cdl-content">
         <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6 py-md-8">
             @Body
         </MudContainer>

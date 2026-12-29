@@ -6,6 +6,28 @@ body {
     color: var(--mud-palette-text-primary, #22314a);
 }
 
+/* Doux fondu lors du bascule clair/sombre (variables de palette MudBlazor). */
+body {
+    transition: background-color .25s ease, color .25s ease;
+}
+
+/* Lien d'évitement accessibilité : invisible jusqu'à ce qu'il reçoive le focus clavier. */
+.cdl-skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    z-index: 2000;
+    background: var(--mud-palette-primary, #12467e);
+    color: #fff;
+    padding: .5rem 1rem;
+    border-radius: 0 0 8px 0;
+}
+
+    .cdl-skip-link:focus {
+        left: 0;
+        outline: 2px solid #fff;
+    }
+
 ::selection {
     background: rgba(18, 70, 126, 0.85);
     color: #fff;

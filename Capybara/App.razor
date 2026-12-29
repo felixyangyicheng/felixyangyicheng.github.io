@@ -10,7 +10,18 @@
     <NotFound>
         <PageTitle>Not found</PageTitle>
         <LayoutView Layout="@typeof(MainLayout)">
-            <p role="alert">Sorry, there's nothing at this address.</p>
+            <div role="alert" style="max-width:520px;margin:12vh auto;text-align:center">
+                <MudPaper Class="pa-8" Elevation="2">
+                    <MudText Typo="Typo.h4" Class="mb-2">404 — rien ici 🐾</MudText>
+                    <MudText Typo="Typo.body1" Class="mud-text-secondary mb-6">
+                        Cette page n'existe pas (ou le capybara l'a mangée).
+                    </MudText>
+                    <MudStack Justify="Justify.Center" Spacing="2" Orientation="Orientation.Horizontal">
+                        <MudButton Href="/" Variant="Variant.Filled" Color="Color.Primary">Accueil</MudButton>
+                        <MudButton Href="/aboutme" Variant="Variant.Outlined" Color="Color.Primary">À propos</MudButton>
+                    </MudStack>
+                </MudPaper>
+            </div>
         </LayoutView>
     </NotFound>
 </Router>
