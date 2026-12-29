@@ -24,6 +24,34 @@ const LEVELS = {
 
 const CAR_COLORS = [0xd8dde6, 0x2f4858, 0xc0392b, 0xe6b800, 0x34699e, 0x7a8a99, 0xffffff, 0x2a9d8f];
 
+// radial glow texture — shared by night light halos, ground pools and vehicle
+// lamp glows (bare SpriteMaterials without a map were nearly invisible, which
+// is why night mode looked like "no street lights at all")
+let _glowTex = null;
+function glowTexture() {
+    if (_glowTex) return _glowTex;
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.4, 'rgba(255,255,255,0.55)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    _glowTex = new THREE.CanvasTexture(c);
+    return _glowTex;
+}
+function glowMaterial(color) {
+    return new THREE.SpriteMaterial({
+        map: glowTexture(), color, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+}
+// one shared pair so every car's glow toggles in a single step
+const headGlowMat = glowMaterial(0xfff2c0);
+const tailGlowMat = glowMaterial(0xff5148);
+
 const ROAD_HALF = 6.2;          // half-width of the main boulevard (carriageway)
 const MEDIAN_GAP = 7;           // half-length of the open junction box
 const LANE_OFFSETS = [-4.35, -2.15, 2.15, 4.35]; // two lanes per direction
@@ -93,16 +121,24 @@ function makeCar(night) {
         w.position.set(sx * L * 0.32, 0.09, sz * W * 0.5);
         g.add(w);
     }
-    // head + tail lights (emissive at night, dull by day)
+    // head + tail lights (emissive at night, dull by day) with shared glows
     const headMat = new THREE.MeshBasicMaterial({ color: night ? 0xfff2c0 : 0xd8dde6 });
     const tailMat = new THREE.MeshBasicMaterial({ color: night ? 0xff4136 : 0x7a2222 });
     for (const sz of [-1, 1]) {
         const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), headMat);
         lamp.position.set(L * 0.5, H * 0.6 + 0.09, sz * W * 0.3);
         g.add(lamp);
+        const hg = new THREE.Sprite(headGlowMat);
+        hg.position.set(L * 0.62, H * 0.6 + 0.09, sz * W * 0.3);
+        hg.scale.set(0.7, 0.5, 1);
+        g.add(hg);
         const tail = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), tailMat);
         tail.position.set(-L * 0.5, H * 0.6 + 0.09, sz * W * 0.3);
         g.add(tail);
+        const tg = new THREE.Sprite(tailGlowMat);
+        tg.position.set(-L * 0.6, H * 0.6 + 0.09, sz * W * 0.3);
+        tg.scale.set(0.45, 0.35, 1);
+        g.add(tg);
     }
     g.userData = { L, bus: isBus, headMat, tailMat };
     return g;
@@ -327,6 +363,11 @@ export function initTrafficSim(containerId, data) {
     const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x4c5563, roughness: 0.7, metalness: 0.3 });
     const lampGlows = [];
     const lampRefls = [];
+    const lampPools = [];
+    const poolMat = new THREE.MeshBasicMaterial({
+        map: glowTexture(), color: 0xffe3a8, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+    });
     for (const side of [-1, 1]) {
         // avoid x=0 and |x|<6: a lamp there would stand in the middle of the
         // crossing road (the corner pole the user spotted)
@@ -341,20 +382,21 @@ export function initTrafficSim(containerId, data) {
             head.position.set(x + (side > 0 ? -1.2 : 1.2), 5.42, side * (ROAD_HALF + 4.6));
             lampGroup.add(head);
 
-            const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-                color: 0xffe9b8, transparent: true, opacity: 0,
-                blending: THREE.AdditiveBlending, depthWrite: false,
-            }));
+            const glow = new THREE.Sprite(glowMaterial(0xffe9b8));
             glow.position.copy(head.position);
-            glow.scale.set(2.6, 2.2, 1);
+            glow.scale.set(3.6, 3.2, 1);
             lampGroup.add(glow);
             lampGlows.push(glow);
 
+            // warm pool of light on the roadway under the lamp
+            const pool = new THREE.Mesh(new THREE.CircleGeometry(2.8, 24), poolMat);
+            pool.rotation.x = -Math.PI / 2;
+            pool.position.set(head.position.x, 0.022, side * (ROAD_HALF - 0.6));
+            lampGroup.add(pool);
+            lampPools.push(pool);
+
             // wet-ground light streak (visible only when raining)
-            const refl = new THREE.Sprite(new THREE.SpriteMaterial({
-                color: 0xffe3a8, transparent: true, opacity: 0,
-                blending: THREE.AdditiveBlending, depthWrite: false,
-            }));
+            const refl = new THREE.Sprite(glowMaterial(0xffe3a8));
             refl.position.set(head.position.x, 0.35, side > 0 ? ROAD_HALF - 2.5 : -(ROAD_HALF - 2.5));
             refl.scale.set(0.8, 4.6, 1);
             lampGroup.add(refl);
@@ -503,6 +545,30 @@ export function initTrafficSim(containerId, data) {
                 cr.position.set(x + (z % 16), 2.3, z); hwGroup.add(cr);
             }
         }
+        // rural street lamps every 15 m — the dual carriageway is lit at night too
+        for (const z of [-5.6, 5.6]) {
+            for (let x = -30; x <= 30; x += 15) {
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 4.8, 8), lampPoleMat);
+                pole.position.set(x, 2.4, z);
+                hwGroup.add(pole);
+                const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 1.1), lampPoleMat);
+                arm.position.set(x, 4.7, z + (z < 0 ? 0.5 : -0.5));
+                hwGroup.add(arm);
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.11, 0.18), lampHeadMat);
+                head.position.set(x, 4.62, z + (z < 0 ? 0.95 : -0.95));
+                hwGroup.add(head);
+                const glow = new THREE.Sprite(glowMaterial(0xffe9b8));
+                glow.position.copy(head.position);
+                glow.scale.set(3.8, 3.4, 1);
+                hwGroup.add(glow);
+                lampGlows.push(glow);
+                const pool = new THREE.Mesh(new THREE.CircleGeometry(3.0, 24), poolMat);
+                pool.rotation.x = -Math.PI / 2;
+                pool.position.set(x, 0.02, z + (z < 0 ? 1.6 : -1.6));
+                hwGroup.add(pool);
+                lampPools.push(pool);
+            }
+        }
     }
     hwGroup.visible = false;
     scene.add(hwGroup);
@@ -524,7 +590,11 @@ export function initTrafficSim(containerId, data) {
         windowMat.emissiveIntensity = n ? 1.6 : 0.15;
         windowMat.emissive.setHex(n ? 0xffd98a : 0x1a2333);
         lampHeadMat.color.setHex(n ? 0xfff2c0 : 0x9aa0a8);
-        for (const gl of lampGlows) gl.material.opacity = n ? 0.55 : 0;
+        for (const gl of lampGlows) gl.material.opacity = n ? 0.85 : 0;
+        for (const pl of lampPools) pl.visible = n;
+        poolMat.opacity = n ? 0.5 : 0;
+        headGlowMat.opacity = n ? 0.55 : 0;
+        tailGlowMat.opacity = n ? 0.5 : 0;
         for (const rf of lampRefls) rf.material.opacity = r ? 0.30 : 0;
         rainPoints.visible = r;
     }
