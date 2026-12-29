@@ -205,7 +205,10 @@ export function initTrafficSim(containerId, data) {
     scene.add(mainRoad);
 
     const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(7.4, ROAD_LEN * 2), asphaltMat);
-    crossRoad.rotation.y = Math.PI / 2;
+    // NB: a PlaneGeometry stands VERTICAL by default; rotation.x lays it flat.
+    // Rotating only around Y (the previous bug) left it as a 68 m tall asphalt
+    // WALL across the scene — the "black curtain cutting the road" report.
+    crossRoad.rotation.x = -Math.PI / 2;
     crossRoad.position.y = 0.004;
     scene.add(crossRoad);
 
@@ -344,13 +347,30 @@ export function initTrafficSim(containerId, data) {
         }
     }
 
-    // ---- zebra crossings flanking the intersection (pedestrians walk the gaps) ----
+    // ---- zebra crossings flanking the intersection --------------------------
+    // Stripes run PARALLEL to traffic (long axis along the road they cross the
+    // vehicles on) and repeat along the pedestrians' walking direction — a
+    // previous version had the two axes swapped, which read as a wrong
+    // zebra orientation. Here: crossing the boulevard (traffic along x) =
+    // stripes long in x, spaced in z, just east/west of the open box;
+    // crossing the side road (traffic along z) = stripes long in z, spaced
+    // in x, north/south of the box.
     const zebraMat = new THREE.MeshBasicMaterial({ color: 0xdfe6ee });
+    const zebraX = MEDIAN_GAP + 2.6;   // centre line of each boulevard zebra
+    const zebraZ = MEDIAN_GAP + 0.9;   // centre line of each side-road zebra
     for (const s of [-1, 1]) {
-        for (let i = 0; i < 7; i++) {
-            const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.55, ROAD_HALF * 2 - 0.4), zebraMat);
+        // pedestrians walking along z across the boulevard
+        for (let i = 0; i < 12; i++) {
+            const bar = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.5), zebraMat);
             bar.rotation.x = -Math.PI / 2;
-            bar.position.set(s * (MEDIAN_GAP + 0.8 + i * 0.95), 0.016, 0);
+            bar.position.set(s * zebraX, 0.016, -ROAD_HALF + 0.6 + i * ((ROAD_HALF * 2 - 1.2) / 11));
+            scene.add(bar);
+        }
+        // pedestrians walking along x across the side road
+        for (let i = 0; i < 6; i++) {
+            const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 2.2), zebraMat);
+            bar.rotation.x = -Math.PI / 2;
+            bar.position.set(-3.3 + i * 1.32, 0.016, s * zebraZ);
             scene.add(bar);
         }
     }
