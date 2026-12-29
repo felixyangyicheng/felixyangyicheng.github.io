@@ -1,56 +1,109 @@
 @page "/"
 @using System.Runtime.InteropServices
+@implements IAsyncDisposable
 <PageTitle>Home</PageTitle>
 
 @inject Capybara.Configuration.AppUrls Urls
 @inject MarkdownCacheService MarkdownCache
+@inject IJSRuntime JS
+@inject ILogger<Home> Logger
 
-<div class="cdl-hero">
-    <MudText Typo="Typo.h4">Capybara</MudText>
-    <MudText Typo="Typo.body1" Style="opacity:.85">
-        P'tits trucs en Blazor WebAssembly — quiz, utilitaires et documentations.
+<section class="cdl-mast">
+    <MudText Typo="Typo.caption" Class="cdl-mast-eyebrow">Capybara · Blazor WebAssembly · PWA</MudText>
+    <MudText Class="cdl-mast-title">Des petits trucs.
+        <span class="cdl-mast-gradient">Bien fichus.</span>
     </MudText>
-</div>
+    <MudText Typo="Typo.h6" Class="cdl-mast-sub">
+        Quiz, outils et documentations — rien à installer, tout dans le navigateur.
+    </MudText>
+    <div class="cdl-mast-ctas">
+        <a class="mud-button-filled mud-button-filled-primary cdl-pill"
+           href="#cdl-features"
+           onclick="var t=document.getElementById('cdl-features');if(t){t.scrollIntoView({behavior:'smooth'});event.preventDefault();}">
+            Découvrir
+        </a>
+        <MudLink Href="/aboutme" Underline="Underline.None" Class="cdl-mast-link">
+            Qui est le capybara&nbsp;? →
+        </MudLink>
+    </div>
+</section>
 
-<MudGrid Class="mb-6">
-    @foreach (var f in Features)
-    {
-        <MudItem xs="12" sm="6" md="4">
-            <MudLink Href="@f.Href" Underline="Underline.None" Class="cdl-feature-link">
-                <MudPaper Class="cdl-feature pa-4 cdl-hoverable" Elevation="1">
-                    <div class="cdl-feature-head">
-                        <span class="cdl-feature-icon" style="@($"background:{f.Tint}")">
-                            <MudIcon Icon="@f.Icon" Color="@f.Color" Size="Size.Medium" />
-                        </span>
-                        <MudText Typo="Typo.subtitle1">@f.Title</MudText>
-                    </div>
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">@f.Description</MudText>
-                </MudPaper>
-            </MudLink>
-        </MudItem>
-    }
-</MudGrid>
+<section class="cdl-dog-section cdl-reveal">
+    <div class="cdl-dog-copy">
+        <MudText Typo="Typo.h5" Color="Color.Inherit" Class="cdl-dog-title mb-1">Un chien. Une photo. Neuf secondes.</MudText>
+        <MudText Typo="Typo.body1" Color="Color.Inherit" Style="opacity:.75;max-width:46ch" Class="mb-4">
+            Le quiz des races de chiens, avec statistiques, chrono et mode hors-ligne.
+        </MudText>
+        <MudButton Href="/guessbreed" Variant="Variant.Filled" Color="Color.Primary" Style="border-radius:999px">
+            Jouer maintenant
+        </MudButton>
+    </div>
+    <div class="cdl-dog-stage" id="cdl-dog-canvas"></div>
+</section>
 
-<MudExpansionPanels Elevation="1">
-    <MudExpansionPanel Text="Portfolio (README)">
-        @if (Loading)
+<section class="cdl-section" id="cdl-features">
+    <MudText Typo="Typo.h5" Align="MudBlazor.Align.Center" Class="cdl-section-title cdl-reveal">
+        Des petites choses, bien faites.
+    </MudText>
+    <MudText Typo="Typo.body1" Align="MudBlazor.Align.Center" Class="mud-text-secondary mb-8 cdl-reveal">
+        Tout tourne dans le navigateur. Tout fonctionne hors-ligne.
+    </MudText>
+    <MudGrid Justify="Justify.Center" Spacing="3">
+        @foreach (var f in Features)
         {
-            <Pulse />
+            <MudItem xs="12" sm="6" md="4">
+                <MudLink Href="@f.Href" Underline="Underline.None" Class="cdl-feature-link cdl-reveal">
+                    <MudPaper Class="cdl-feature pa-5" Elevation="0">
+                        <div class="cdl-feature-head">
+                            <span class="cdl-feature-icon" style="@($"background:{f.Tint}")">
+                                <MudIcon Icon="@f.Icon" Color="@f.Color" Size="Size.Medium" />
+                            </span>
+                            <MudText Typo="Typo.subtitle1">@f.Title</MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">@f.Description</MudText>
+                    </MudPaper>
+                </MudLink>
+            </MudItem>
         }
-        <div style="width: 100%; max-height: 70vh; overflow-y: auto;">
-            @if (!string.IsNullOrEmpty(ErrorMessage))
-            {
-                <MudAlert Severity="Severity.Warning">@ErrorMessage</MudAlert>
-            }
-            else
-            {
-                @((MarkupString)HtmlString)
-            }
-        </div>
-    </MudExpansionPanel>
-</MudExpansionPanels>
+    </MudGrid>
+</section>
 
-<details>
+<section class="cdl-section cdl-reveal">
+    <div class="cdl-docs-strip">
+        <MudText Typo="Typo.h5" Color="Color.Inherit" Class="mb-1">
+            La documentation, en clair.
+        </MudText>
+        <MudText Typo="Typo.body1" Color="Color.Inherit" Style="opacity:.75;max-width:52ch;margin-inline:auto" Class="mb-4">
+            Caddy, Cockpit, Jenkins, Ollama sur AMD… des retours d'expérience écrits pour durer.
+        </MudText>
+        <MudButton Href="/tutos/CaddyServer/BasicCaddyfileSample-fr" Variant="Variant.Outlined" Color="Color.Inherit" Style="border-radius:999px">
+            Lire la doc →
+        </MudButton>
+    </div>
+</section>
+
+<section class="cdl-section cdl-reveal">
+    <MudExpansionPanels Elevation="1">
+        <MudExpansionPanel Text="Portfolio (README)">
+            @if (Loading)
+            {
+                <Pulse />
+            }
+            <div style="width: 100%; max-height: 70vh; overflow-y: auto;">
+                @if (!string.IsNullOrEmpty(ErrorMessage))
+                {
+                    <MudAlert Severity="Severity.Warning">@ErrorMessage</MudAlert>
+                }
+                else
+                {
+                    @((MarkupString)HtmlString)
+                }
+            </div>
+        </MudExpansionPanel>
+    </MudExpansionPanels>
+</section>
+
+<details class="cdl-reveal">
     <summary>Plus d'info/Mentions légales </summary>
     <MudGrid>
         <MudItem xs="12" >
@@ -128,6 +181,10 @@
     private string HtmlString { get; set; } = "";
     private string? ErrorMessage { get; set; }
     private bool Loading { get; set; }
+
+    private IJSObjectReference? _dogModule;
+    private IJSObjectReference? _revealModule;
+
     protected override async Task OnParametersSetAsync()
     {
         // HTML rendu mis en cache par URL (MarkdownCacheService) : le README
@@ -149,5 +206,49 @@
         {
             Loading = false;
         }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !OperatingSystem.IsBrowser())
+        {
+            // Static prerender has no JS runtime: the 3D scene and the scroll
+            // reveal are pure client-side enhancements.
+            return;
+        }
+        try
+        {
+            _revealModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/reveal.js");
+            await _revealModule.InvokeVoidAsync("initReveal");
+            _dogModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/dog3d.js");
+            await _dogModule.InvokeVoidAsync("initDog3d", "cdl-dog-canvas");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            // WebGL missing or JS circuit gone: the page works without the
+            // animation, so degrade quietly instead of raising the error bar.
+            Logger.LogWarning("[Home] scène 3D non initialisée: {Message}", ex.Message);
+        }
+    }
+
+    async ValueTask IAsyncDisposable.DisposeAsync()
+    {
+        foreach (var module in new IJSObjectReference?[] { _dogModule, _revealModule })
+        {
+            if (module is null)
+            {
+                continue;
+            }
+            try
+            {
+                await module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // Circuit already gone.
+            }
+        }
+        _dogModule = null;
+        _revealModule = null;
     }
 }

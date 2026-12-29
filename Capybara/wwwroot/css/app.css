@@ -319,6 +319,19 @@ footer {
         padding-bottom: 0.35em;
     }
 
+/* Scroll reveal (home page, Apple style). js/reveal.js adds cdl-reveal-on to
+   <html> before observers run, so no-JS/prerendered views stay fully visible. */
+html.cdl-reveal-on .cdl-reveal {
+    opacity: 0;
+    transform: translateY(26px);
+    transition: opacity .55s ease, transform .55s ease;
+}
+
+html.cdl-reveal-on .cdl-reveal.cdl-revealed {
+    opacity: 1;
+    transform: none;
+}
+
 /* Survol doux des cartes MudPaper/MudCard */
 .mud-card:hover,
 .mud-paper.cdl-hoverable:hover {
