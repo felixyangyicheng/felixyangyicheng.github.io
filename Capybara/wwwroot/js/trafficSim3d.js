@@ -415,8 +415,21 @@ export function initTrafficSim(containerId, data) {
 
     // ---- (tram removed per user request — the boulevard keeps two roads only) ----
 
-    // ---- rain particles ----
-    const RAIN_N = 900;
+    // ---- rain particles (soft ROUND streaks — square point sprites read as
+    // white blotches against bright buildings/sky, which the user reported) ----
+    const RAIN_N = 700;
+    const rainCanvas = document.createElement('canvas');
+    rainCanvas.width = rainCanvas.height = 32;
+    {
+        const rctx = rainCanvas.getContext('2d');
+        const grad = rctx.createRadialGradient(16, 16, 1, 16, 16, 15);
+        grad.addColorStop(0, 'rgba(210,225,240,0.9)');
+        grad.addColorStop(0.55, 'rgba(180,200,225,0.45)');
+        grad.addColorStop(1, 'rgba(180,200,225,0)');
+        rctx.fillStyle = grad;
+        rctx.fillRect(0, 0, 32, 32);
+    }
+    const rainTex = new THREE.CanvasTexture(rainCanvas);
     const rainGeo = new THREE.BufferGeometry();
     const rainPos = new Float32Array(RAIN_N * 3);
     for (let i = 0; i < RAIN_N; i++) {
@@ -426,7 +439,8 @@ export function initTrafficSim(containerId, data) {
     }
     rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
     const rainMat = new THREE.PointsMaterial({
-        color: 0x9fb8d8, size: 0.07, transparent: true, opacity: 0.55, depthWrite: false,
+        map: rainTex, color: 0x8296ad, size: 0.14, transparent: true,
+        opacity: 0.38, depthWrite: false, sizeAttenuation: true,
     });
     const rainPoints = new THREE.Points(rainGeo, rainMat);
     rainPoints.visible = false;
@@ -697,8 +711,13 @@ export function initTrafficSim(containerId, data) {
         const mainGreen = cyc < 8;
         const mainAmber = cyc >= 8 && cyc < 10;
         const mainGo = mainGreen || mainAmber;   // amber still clears the box
-        const crossGo = cyc >= 10;
-        const walkGreen = cyc >= 10;
+        // NEVER admit cross traffic while the junction box is not cleared:
+        // at heavy congestion main cars still crawl through it after the
+        // switch, and side-road cars used to plough into them mid-box
+        // (the reported centre-of-intersection collisions/clipping).
+        const boxClear = !cars.some(c => Math.abs(c.x) < MEDIAN_GAP + 1.6);
+        const crossGo = cyc >= 10 && (boxClear || cyc < 14); // hard cap: never green-blocked forever
+        const walkGreen = crossGo;
 
         for (const S of signals) {
             if (S.main) {
@@ -796,6 +815,17 @@ export function initTrafficSim(containerId, data) {
             if (cc.z < -(ROAD_LEN + 8)) cc.z = ROAD_LEN + 8;
             if (cc.z > ROAD_LEN + 8) cc.z = -(ROAD_LEN + 8);
             cc.mesh.position.z = cc.z;
+        }
+        // keep queued cross cars spaced (no rear-end interpenetration)
+        for (const a of crossCars) {
+            for (const b of crossCars) {
+                if (a === b || a.dir !== b.dir) continue;
+                const gap = (a.z - b.z) * a.dir; // >0 when b is ahead of a
+                if (gap > 0 && gap < 2.4) {
+                    a.z = b.z + a.dir * 2.4;
+                    a.mesh.position.z = a.z;
+                }
+            }
         }
 
         // pedestrians: cross the boulevard on the zebra when cars are stopped,
