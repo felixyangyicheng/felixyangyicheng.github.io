@@ -53,14 +53,13 @@
 
 <section class="cdl-section cdl-reveal">
     <div class="cdl-section-head">
-        <MudText Typo="Typo.h5" Class="cdl-section-title">Rennes, le trafic en direct — et en 3D.</MudText>
-        <MudText Typo="Typo.body1" Class="mud-text-secondary mb-4" Style="max-width:56ch;margin-inline:auto">
-            Réseau routier coloré selon la congestion, pompé toutes les 5 minutes dans
-            l'open data de Rennes Métropole. Survolez un axe pour le détail.
+        <MudText Typo="Typo.h5" Class="cdl-section-title">Rennes, un axe en direct — simulé en 3D.</MudText>
+        <MudText Typo="Typo.body1" Class="mud-text-secondary mb-6" Style="max-width:56ch;margin-inline:auto">
+            Le boulevard le plus chargé du moment, rejoué en simulation : densité et vitesse
+            des véhicules calculées sur les données réelles, radar pédagogique compris.
         </MudText>
-        <MudLink Href="/trafic" Underline="Underline.None" Class="cdl-mast-link mb-6">Chiffres détaillés & top axes →</MudLink>
     </div>
-    <TrafficStage StageId="cdl-traffic-home" TipId="cdl-traffic-tip-home" />
+    <TrafficSimStage />
 </section>
 
 <section class="cdl-section" id="cdl-features">

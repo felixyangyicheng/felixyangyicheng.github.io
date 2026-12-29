@@ -1,0 +1,64 @@
+/* Stage de la simulation de rue (volet accueil) : même langage visuel que la
+   scène réseau (fond bleu nuit), légende et signature de données en dessous. */
+
+.cdl-s-stage-wrap {
+    background: linear-gradient(160deg, #0b1220 0%, #122a46 100%);
+    border-radius: 20px;
+    padding: 1rem 1rem .6rem;
+    overflow: hidden;
+}
+
+.cdl-s-stage {
+    position: relative;
+    width: 100%;
+    height: clamp(380px, 58vh, 620px);
+}
+
+    .cdl-s-stage ::deep canvas {
+        width: 100% !important;
+        height: 100% !important;
+        display: block;
+        border-radius: 14px;
+    }
+
+.cdl-s-legend {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding-top: .6rem;
+    color: rgba(238, 243, 250, .85);
+    font-size: .78rem;
+
+    span {
+        display: inline-flex;
+        align-items: center;
+        gap: .4rem;
+    }
+
+    i {
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        display: inline-block;
+    }
+}
+
+.cdl-s-hint {
+    margin-left: auto;
+    opacity: .6;
+}
+
+.cdl-s-caption {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    padding: .7rem .25rem 0;
+}
+
+.cdl-s-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}

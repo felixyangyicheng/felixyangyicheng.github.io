@@ -1,0 +1,521 @@
+// Rennes "street sim" 3D scene for the home page — a typical boulevard of a
+// live congested axis from the open data, with:
+//  - a RADAR PEDAGOGIQUE (speed-feedback sign): amber LED digits + green
+//    smiley under the limit / red frown over it. It displays the axis average
+//    speed, and flashes the speed of each vehicle passing it (like the real
+//    ones), before falling back to the average;
+//  - traffic density driven by the data: more vehicles AND slower movement as
+//    the congestion level rises (fluide = few fast cars, impossible = a jam);
+//  - the live axis name printed on a street sign, so the scene matches the
+//    dataset (real roads of Rennes Métropole).
+// three.js is the same self-hosted module as the dog scene.
+
+import * as THREE from './vendor/three.module.min.js';
+
+const instances = new Map();
+
+const LEVELS = {
+    0: { cars: 6, speed: 0.75, color: 0x5b6b85 },
+    1: { cars: 7, speed: 0.95, color: 0x2a9d8f },
+    2: { cars: 14, speed: 0.6, color: 0xe9a23b },
+    3: { cars: 22, speed: 0.32, color: 0xe63946 },
+    4: { cars: 30, speed: 0.12, color: 0x8e0e1c },
+};
+
+const CAR_COLORS = [0xd8dde6, 0x2f4858, 0xc0392b, 0xe6b800, 0x34699e, 0x7a8a99, 0xffffff, 0x2a9d8f];
+
+const ROAD_HALF = 6.2;          // half-width of the main boulevard (carriageway)
+const LANE_OFFSETS = [-4.35, -2.15, 2.15, 4.35]; // two lanes per direction
+const BASE_SPEED = 8.5;         // scene units/s at 60 km/h
+const RADAR_X = 9.5;            // x of the radar along the approach lane
+const ROAD_LEN = 34;
+
+function ledText(ctx, w, h, speed, limit) {
+    ctx.fillStyle = '#0a0a0a';
+    ctx.fillRect(0, 0, w, h);
+
+    // amber LED digits
+    ctx.fillStyle = '#ffb300';
+    ctx.font = `900 ${Math.round(h * 0.56)}px 'Courier New', monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(Math.max(0, Math.round(speed))), w * 0.42, h * 0.44);
+
+    ctx.font = `700 ${Math.round(h * 0.14)}px sans-serif`;
+    ctx.fillText('km/h', w * 0.42, h * 0.78);
+
+    // limit circle + smiley/frown, like real pedagogic radars
+    const cx = w * 0.84, cy = h * 0.5, r = h * 0.17;
+    ctx.lineWidth = Math.max(2, r * 0.16);
+    const over = speed > limit;
+    ctx.strokeStyle = over ? '#e02020' : '#d8dde6';
+    ctx.fillStyle = '#f2f2f2';
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = '#111';
+    ctx.font = `700 ${Math.round(r * 0.9)}px sans-serif`;
+    ctx.fillText(String(Math.round(limit)), cx, cy + r * 0.03);
+
+    // mouth under the circle
+    ctx.strokeStyle = over ? '#e02020' : '#2a9d8f';
+    ctx.lineWidth = Math.max(2, h * 0.02);
+    ctx.beginPath();
+    if (over) ctx.arc(cx, h * 0.86, r * 0.55, Math.PI * 1.15, Math.PI * 1.85);
+    else ctx.arc(cx, h * 0.99, r * 0.55, Math.PI * 1.15, Math.PI * 1.85, true);
+    ctx.stroke();
+    // eyes
+    ctx.fillStyle = over ? '#e02020' : '#2a9d8f';
+    ctx.beginPath(); ctx.arc(cx - r * 0.22, h * (over ? 0.95 : 0.9), r * 0.09, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + r * 0.22, h * (over ? 0.95 : 0.9), r * 0.09, 0, Math.PI * 2); ctx.fill();
+}
+
+function makeCar() {
+    const g = new THREE.Group();
+    const color = CAR_COLORS[(Math.random() * CAR_COLORS.length) | 0];
+    const isBus = Math.random() < 0.12;
+    const L = isBus ? 2.6 : 1.35, W = isBus ? 0.62 : 0.56, H = isBus ? 0.5 : 0.32;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(L, H, W),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.35 }));
+    body.position.y = H / 2 + 0.09;
+    g.add(body);
+    if (!isBus) {
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(L * 0.55, H * 0.8, W * 0.86),
+            new THREE.MeshStandardMaterial({ color: 0x22314a, roughness: 0.2, metalness: 0.1 }));
+        cabin.position.set(-L * 0.08, H + 0.09 + H * 0.28, 0);
+        g.add(cabin);
+    }
+    const wheelGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.06, 10);
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x14181f, roughness: 0.9 });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const w = new THREE.Mesh(wheelGeo, wheelMat);
+        w.rotation.x = Math.PI / 2;
+        w.position.set(sx * L * 0.32, 0.09, sz * W * 0.5);
+        g.add(w);
+    }
+    // headlight dots so traffic direction reads clearly
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6),
+        new THREE.MeshBasicMaterial({ color: 0xfff6cf }));
+    lamp.position.set(L * 0.5, H * 0.6 + 0.09, 0);
+    g.add(lamp);
+    g.userData = { L, bus: isBus };
+    return g;
+}
+
+function streetNameTexture(name) {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#1e3a5f';
+    ctx.fillRect(0, 0, 512, 128);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, 496, 112);
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    let size = 46;
+    let text = name;
+    do {
+        ctx.font = `600 ${size}px Roboto, sans-serif`;
+        if (ctx.measureText(text).width <= 470) break;
+        size -= 4;
+        if (size < 18) { text = name.slice(0, 26) + '…'; size = 18; break; }
+    } while (true);
+    ctx.fillText(text, 256, 66);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+}
+
+export function initTrafficSim(containerId, data) {
+    if (instances.has(containerId)) { instances.get(containerId).update(data); return instances.get(containerId); }
+    const container = document.getElementById(containerId);
+    if (!container) return null;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+    renderer.domElement.setAttribute('role', 'img');
+    renderer.domElement.setAttribute('aria-label', 'Simulation 3D du trafic d\u2019un axe de Rennes M\u00e9tropole avec radar p\u00e9dagogique');
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0xbfd4e8, 26, 70);
+    const sky = new THREE.Color(0xbfd4e8);
+    scene.background = sky;
+
+    const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 200);
+    camera.position.set(13.5, 6.2, 13);
+    camera.lookAt(2.5, 0.8, 0);
+
+    const sun = new THREE.DirectionalLight(0xfff3dc, 2.4);
+    sun.position.set(10, 16, 6);
+    scene.add(sun);
+    scene.add(new THREE.HemisphereLight(0xcfe4f7, 0x51603f, 1.1));
+
+    // --- ground, roads, sidewalks ---
+    const grass = new THREE.Mesh(new THREE.PlaneGeometry(120, 120),
+        new THREE.MeshStandardMaterial({ color: 0x7c9455, roughness: 1 }));
+    grass.rotation.x = -Math.PI / 2;
+    grass.position.y = -0.05;
+    scene.add(grass);
+
+    const asphaltMat = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.95 });
+    const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_LEN * 2, ROAD_HALF * 2), asphaltMat);
+    mainRoad.rotation.x = -Math.PI / 2;
+    mainRoad.position.y = 0.005;
+    scene.add(mainRoad);
+
+    const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(7.4, ROAD_LEN * 2), asphaltMat);
+    crossRoad.rotation.y = Math.PI / 2;
+    crossRoad.position.y = 0.004;
+    scene.add(crossRoad);
+
+    // median with shrubs
+    const median = new THREE.Mesh(new THREE.BoxGeometry(ROAD_LEN * 2, 0.12, 0.9),
+        new THREE.MeshStandardMaterial({ color: 0x9aa46a, roughness: 1 }));
+    median.position.y = 0.06;
+    scene.add(median);
+
+    // lane dashes
+    const dashMat = new THREE.MeshBasicMaterial({ color: 0xe8ecf2 });
+    const dashGeo = new THREE.PlaneGeometry(0.9, 0.09);
+    for (const off of [-3.25, 3.25]) {
+        for (let x = -ROAD_LEN; x < ROAD_LEN; x += 2.4) {
+            if (Math.abs(x) < 4.5) continue; // intersection gap
+            const d = new THREE.Mesh(dashGeo, dashMat);
+            d.rotation.x = -Math.PI / 2;
+            d.position.set(x, 0.012, off);
+            scene.add(d);
+        }
+    }
+
+    // sidewalks
+    const walkMat = new THREE.MeshStandardMaterial({ color: 0xb9b2a4, roughness: 1 });
+    for (const side of [-1, 1]) {
+        const sw = new THREE.Mesh(new THREE.BoxGeometry(ROAD_LEN * 2, 0.16, 3.2), walkMat);
+        sw.position.set(0, 0.08, side * (ROAD_HALF + 1.6));
+        scene.add(sw);
+    }
+
+    // --- buildings (Rennes: grey stone + red brick + timber accents) ---
+    const buildingMats = [0xa89f91, 0x9a4a3d, 0xbfae94, 0x6f7b8c, 0x8c5a4a].map(c =>
+        new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }));
+    const rng = mulberry(20261229);
+    const windowMat = new THREE.MeshStandardMaterial({ color: 0x22314a, roughness: 0.3, emissive: 0x1a2333, emissiveIntensity: 0.25 });
+    for (const side of [-1, 1]) {
+        let x = -ROAD_LEN + 2;
+        while (x < ROAD_LEN - 2) {
+            if (Math.abs(x) < 7) { x += 8; continue; } // keep the crossing airy
+            const w = 3 + rng() * 3.5, h = 4.5 + rng() * 5, d = 3 + rng() * 2;
+            const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), buildingMats[(rng() * buildingMats.length) | 0]);
+            b.position.set(x + w / 2, h / 2, side * (ROAD_HALF + 3.2 + 1.6 + d / 2));
+            scene.add(b);
+            // roof
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.75, 1.2, 4),
+                new THREE.MeshStandardMaterial({ color: 0x4c5563, roughness: 0.9 }));
+            roof.position.set(b.position.x, h + 0.6, b.position.z);
+            roof.rotation.y = Math.PI / 4;
+            scene.add(roof);
+            // a few windows
+            for (let wy = 1.4; wy < h - 0.8; wy += 1.5) {
+                for (let wx = -w / 2 + 0.7; wx < w / 2 - 0.5; wx += 1.1) {
+                    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.8), windowMat);
+                    win.position.set(b.position.x + wx, wy, b.position.z - side * (d / 2 + 0.01));
+                    if (side > 0) win.rotation.y = Math.PI;
+                    scene.add(win);
+                }
+            }
+            x += w + 0.6 + rng() * 1.5;
+        }
+    }
+
+    // trees on both sidewalks
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 1 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x3e7d3a, roughness: 1 });
+    for (const side of [-1, 1]) {
+        for (let x = -26; x <= 26; x += 7) {
+            if (Math.abs(x) < 5) continue;
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 1.1, 8), trunkMat);
+            trunk.position.set(x, 0.7, side * (ROAD_HALF + 2.6));
+            scene.add(trunk);
+            const crown = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 8), leafMat);
+            crown.position.set(x, 2.1, side * (ROAD_HALF + 2.6));
+            scene.add(crown);
+        }
+    }
+
+    // --- street sign with the LIVE axis name (searched/displayed per data) ---
+    const signData = normalize(data);
+    const namePlate = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9),
+        new THREE.MeshBasicMaterial({ map: streetNameTexture(signData.axis), side: THREE.DoubleSide }));
+    namePlate.position.set(-6.5, 2.6, -(ROAD_HALF + 2.2));
+    namePlate.rotation.y = Math.PI * 0.12;
+    scene.add(namePlate);
+    const signPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8),
+        new THREE.MeshStandardMaterial({ color: 0x8a919c }));
+    signPole.position.set(-6.5, 1.1, -(ROAD_HALF + 2.2));
+    scene.add(signPole);
+
+    // --- radar pedagogique (speed feedback sign) on the +X approach ---
+    const radarCanvas = document.createElement('canvas');
+    radarCanvas.width = 256; radarCanvas.height = 192;
+    const radarCtx = radarCanvas.getContext('2d');
+    const radarTexture = new THREE.CanvasTexture(radarCanvas);
+    radarTexture.colorSpace = THREE.SRGBColorSpace;
+    let radarShownSpeed = signData.avgSpeed, radarHoldUntil = 0;
+    function paintRadar(nowMs) {
+        const shown = nowMs < radarHoldUntil ? radarShownSpeed : signData.avgSpeed;
+        ledText(radarCtx, 256, 192, shown, signData.limit);
+        radarTexture.needsUpdate = true;
+    }
+    const radarPanel = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 0.14),
+        new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.6 }));
+    const radarScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.46, 1.06),
+        new THREE.MeshBasicMaterial({ map: radarTexture }));
+    radarScreen.position.z = 0.075;
+    radarPanel.add(radarScreen);
+    radarPanel.position.set(RADAR_X + 0.4, 2.3, -1.6);
+    radarPanel.rotation.y = -Math.PI / 2 - 0.35; // face oncoming +X traffic
+    scene.add(radarPanel);
+    const radarPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.7, 10),
+        new THREE.MeshStandardMaterial({ color: 0x8a919c }));
+    radarPole.position.set(RADAR_X + 0.4, 0.85, -1.6);
+    scene.add(radarPole);
+    const solar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.6),
+        new THREE.MeshStandardMaterial({ color: 0x1c2b45, metalness: 0.6, roughness: 0.35 }));
+    solar.position.set(RADAR_X + 0.4, 3.15, -1.6);
+    solar.rotation.x = -0.5;
+    scene.add(solar);
+    paintRadar(0);
+
+    // --- traffic lights at the crossing (main road green, cross red) ---
+    const lightPoles = [];
+    function makeSignal(z, facingMain) {
+        const grp = new THREE.Group();
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 8),
+            new THREE.MeshStandardMaterial({ color: 0x4c5563 }));
+        pole.position.y = 1.3;
+        grp.add(pole);
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.62, 0.22),
+            new THREE.MeshStandardMaterial({ color: 0x22262c }));
+        box.position.y = 2.75;
+        grp.add(box);
+        const r = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshBasicMaterial({ color: 0x551111 }));
+        r.position.set(0, 2.95, 0.12); grp.add(r);
+        const a = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshBasicMaterial({ color: 0x554411 }));
+        a.position.set(0, 2.75, 0.12); grp.add(a);
+        const g = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshBasicMaterial({ color: 0x114411 }));
+        g.position.set(0, 2.55, 0.12); grp.add(g);
+        grp.position.set(z === -1 ? 5.5 : -5.5, 0, z * (ROAD_HALF + 0.8));
+        if (!facingMain) grp.rotation.y = Math.PI / 2;
+        scene.add(grp);
+        lightPoles.push({ grp, red: r, amber: a, green: g, main: facingMain });
+    }
+    makeSignal(-1, true);
+    makeSignal(1, true);
+
+    // --- vehicles on the main boulevard ---
+    const roadGroup = new THREE.Group();
+    scene.add(roadGroup);
+    const cars = [];   // {mesh, lane, dir, x, speedUnits, kmh, passed}
+
+    function spawnCar(lane, forcedX) {
+        const dir = lane < 0 ? 1 : -1; // left half of the median drives +X… (France: right side)
+        // France drives on the RIGHT: lanes with z<0 go -X? Keep: z<0 => dir=+1 toward +X.
+        const car = makeCar();
+        const laneZ = LANE_OFFSETS[lane & 3];
+        const d = laneZ < 0 ? 1 : -1;
+        car.position.z = laneZ;
+        car.rotation.y = d > 0 ? 0 : Math.PI;
+        const x = forcedX !== undefined ? forcedX : -dir * (ROAD_LEN + Math.random() * 10);
+        car.position.x = x;
+        roadGroup.add(car);
+        cars.push({ mesh: car, lane, dir: d, x, kmh: 0, passed: false });
+        return cars[cars.length - 1];
+    }
+
+    function laneTarget() { return LEVELS[signData.level] ?? LEVELS[1]; }
+
+    function retargetTraffic() {
+        const target = laneTarget();
+        // trim excess
+        while (cars.length > target.cars + 6) {
+            const c = cars.pop();
+            roadGroup.remove(c.mesh);
+        }
+    }
+
+    // cross-road vehicles (few, obey the signal)
+    const crossCars = [];
+    for (let i = 0; i < 3; i++) {
+        const car = makeCar();
+        const d = i % 2 === 0 ? 1 : -1;
+        car.rotation.y = d > 0 ? -Math.PI / 2 : Math.PI / 2;
+        car.position.set((i % 2 === 0 ? 1.85 : -1.85), 0, d * (10 + i * 7));
+        roadGroup.add(car);
+        crossCars.push({ mesh: car, dir: d, z: car.position.z });
+    }
+
+    function normalize(d) {
+        const src = d || {};
+        const level = Math.min(4, Math.max(0, src.level | 0));
+        return {
+            axis: src.axis || 'Axe de Rennes Métropole',
+            level,
+            avgSpeed: Math.max(2, src.avgSpeed | 0),
+            limit: src.maxSpeed && src.maxSpeed >= 20 && src.maxSpeed <= 130 ? src.maxSpeed : 50,
+        };
+    }
+
+    let rafId = 0;
+    const clock = new THREE.Clock();
+
+    function frameStep(dt, nowMs) {
+        const cfg = laneTarget();
+        // maintain density around cfg.cars on the two same-direction halves
+        const want = cfg.cars;
+        if (cars.length < want && Math.random() < 0.6) {
+            spawnCar((Math.random() * 4) | 0);
+        }
+
+        const jam = signData.level >= 2;
+        for (const c of cars) {
+            // speed from the level curve with per-car jitter + stop&go waves
+            const wave = jam ? (0.55 + 0.45 * Math.sin((c.x - nowMs / 900) * 0.9)) : 1;
+            const v = BASE_SPEED * cfg.speed * wave * (0.85 + 0.3 * (c.mesh.userData.bus ? 0.8 : 1)) * 0.95;
+            c.x += c.dir * v * dt;
+            c.mesh.position.x = c.x;
+            c.kmh = Math.abs(v) / BASE_SPEED * 60;
+            // keep spacing: don't overlap the car ahead on the same lane
+            for (const o of cars) {
+                if (o === c || o.lane !== c.lane || o.dir !== c.dir) continue;
+                const gap = (o.x - c.x) * c.dir;
+                if (gap > 0 && gap < 1.8 + (o.mesh.userData.bus ? 1.6 : 0.4)) {
+                    c.x -= c.dir * (1.8 + (o.mesh.userData.bus ? 1.6 : 0.4) - gap);
+                    c.mesh.position.x = c.x;
+                    break;
+                }
+            }
+            // radar flash as the car passes the sign (approach lanes only)
+            if (c.dir > 0 && !c.passed && c.x > RADAR_X - 0.5) {
+                c.passed = true;
+                radarShownSpeed = c.kmh;
+                radarHoldUntil = nowMs + 2500;
+                paintRadar(nowMs);
+            }
+            // recycle
+            if (c.x > ROAD_LEN + 6 || c.x < -(ROAD_LEN + 6)) {
+                c.x = -c.dir * (ROAD_LEN + 4 + Math.random() * 8);
+                c.mesh.position.x = c.x;
+                c.passed = false;
+            }
+        }
+
+        // signal cycle: 8s main green, 2s amber, 6s cross green
+        const cyc = (nowMs / 1000) % 16;
+        const mainGreen = cyc < 8, mainAmber = cyc >= 8 && cyc < 10;
+        for (const L of lightPoles) {
+            L.red.material.color.setHex(!mainGreen && !mainAmber ? 0xff3b30 : 0x551111);
+            L.amber.material.color.setHex(mainAmber ? 0xffc94d : 0x554411);
+            L.green.material.color.setHex(mainGreen ? 0x35d07f : 0x114411);
+        }
+        const crossGo = cyc >= 10;
+        for (const cc of crossCars) {
+            // dir +1 travels from +z toward -z; it must halt just before the box.
+            const stopZ = cc.dir > 0 ? 5.4 : -5.4;
+            const approaching = cc.dir > 0
+                ? cc.z > stopZ && cc.z - stopZ < 2.2
+                : cc.z < stopZ && stopZ - cc.z < 2.2;
+            const v = (!crossGo && approaching) ? 0 : 3.0;
+            cc.z += (cc.dir > 0 ? -v : v) * dt;
+            if (cc.z < -(ROAD_LEN + 8)) cc.z = ROAD_LEN + 8;
+            if (cc.z > ROAD_LEN + 8) cc.z = -(ROAD_LEN + 8);
+            cc.mesh.position.z = cc.z;
+        }
+
+        if (nowMs >= radarHoldUntil) paintRadar(nowMs);
+    }
+
+    function loop() {
+        if (!document.body.contains(container)) { dispose(); return; }
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const nowMs = performance.now();
+        if (!document.hidden) {
+            frameStep(dt, nowMs);
+            // gentle cinematic sway
+            camera.position.x = 13.5 + Math.sin(nowMs / 9000) * 1.4;
+            camera.lookAt(2.5, 0.8, 0);
+            renderer.render(scene, camera);
+        }
+        rafId = requestAnimationFrame(loop);
+    }
+
+    function resize() {
+        const w = container.clientWidth, h = container.clientHeight;
+        if (!w || !h) return;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+    }
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(container);
+
+    function dispose() {
+        cancelAnimationFrame(rafId);
+        ro.disconnect();
+        scene.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
+        radarTexture.dispose();
+        renderer.dispose();
+        instances.delete(containerId);
+    }
+
+    // seed initial traffic so the first frame is already alive
+    {
+        const cfg = laneTarget();
+        for (let i = 0; i < Math.min(cfg.cars, 18); i++) {
+            const c = spawnCar((Math.random() * 4) | 0, (Math.random() * 2 - 1) * ROAD_LEN);
+            if (c.dir > 0 && c.x > RADAR_X) c.passed = true;
+        }
+    }
+    retargetTraffic();
+
+    if (reducedMotion) { frameStep(0.016, performance.now()); renderer.render(scene, camera); }
+    else rafId = requestAnimationFrame(loop);
+
+    const api = {
+        update(newData) {
+            Object.assign(signData, normalize(newData));
+            // refresh the street nameplate
+            const t = streetNameTexture(signData.axis);
+            namePlate.material.map?.dispose();
+            namePlate.material.map = t;
+            namePlate.material.needsUpdate = true;
+            retargetTraffic();
+            paintRadar(performance.now());
+        },
+        dispose,
+    };
+    instances.set(containerId, api);
+    return api;
+}
+
+export function updateTrafficSim(containerId, data) {
+    const a = instances.get(containerId);
+    if (a) a.update(data); else initTrafficSim(containerId, data);
+}
+
+export function disposeTrafficSim(containerId) {
+    instances.get(containerId)?.dispose();
+}
+
+function mulberry(seed) {
+    let a = seed >>> 0;
+    return function () {
+        a |= 0; a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
