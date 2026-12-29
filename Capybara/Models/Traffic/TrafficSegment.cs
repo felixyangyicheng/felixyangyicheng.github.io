@@ -10,6 +10,9 @@ public sealed class TrafficSegment
     [System.Text.Json.Serialization.JsonPropertyName("datetime")]
     public string Datetime { get; set; } = "";
 
+    [System.Text.Json.Serialization.JsonPropertyName("predefinedlocationreference")]
+    public string? PredefinedLocationReference { get; set; }
+
     [System.Text.Json.Serialization.JsonPropertyName("denomination")]
     public string Denomination { get; set; } = "";
 

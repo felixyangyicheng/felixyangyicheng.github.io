@@ -43,7 +43,7 @@ function project(roads) {
     return { toXY };
 }
 
-export function initTraffic3d(containerId, data) {
+export function initTraffic3d(containerId, data, tipId) {
     if (instances.has(containerId)) {
         instances.get(containerId).refresh(data);
         return instances.get(containerId);
@@ -165,7 +165,7 @@ export function initTraffic3d(containerId, data) {
     container.addEventListener('pointermove', onPointerMove);
     container.addEventListener('wheel', onWheel, { passive: false });
 
-    const tip = document.getElementById('cdl-traffic-tip');
+    const tip = document.getElementById(tipId || 'cdl-traffic-tip');
 
     function updateHover() {
         if (!tip) return;
@@ -257,8 +257,8 @@ export function disposeTraffic3d(containerId) {
     instances.get(containerId)?.dispose();
 }
 
-export function refreshTraffic3d(containerId, data) {
+export function refreshTraffic3d(containerId, data, tipId) {
     const api = instances.get(containerId);
     if (api) api.refresh(data);
-    else initTraffic3d(containerId, data);
+    else initTraffic3d(containerId, data, tipId);
 }

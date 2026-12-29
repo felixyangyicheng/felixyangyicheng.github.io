@@ -1,0 +1,96 @@
+@inject Capybara.Services.Traffic.TrafficService Traffic
+@inject IJSRuntime JS
+@inject ILogger<TrafficStage> Logger
+@implements IAsyncDisposable
+
+<div class="cdl-t-stage-wrap">
+    <div class="cdl-t-stage" id="@StageId"></div>
+    <div class="cdl-t-tip" id="@TipId"></div>
+    @if (ShowLegend)
+    {
+        <div class="cdl-t-legend">
+            <span><i style="background:#2A9D8F"></i>Fluide</span>
+            <span><i style="background:#E9A23B"></i>Chargé</span>
+            <span><i style="background:#E63946"></i>Congestionné</span>
+            <span><i style="background:#8E0E1C"></i>Imposs.</span>
+            <span class="cdl-t-hint">glisser = pivoter · molette = zoom · survol = détail</span>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>DOM id of the 3D stage; must be unique per page.</summary>
+    [Parameter] public string StageId { get; set; } = "cdl-traffic-canvas";
+    [Parameter] public string TipId { get; set; } = "cdl-traffic-tip";
+    [Parameter] public bool ShowLegend { get; set; } = true;
+    /// <summary>Cap on drawn roads (the full page lifts it higher).</summary>
+    [Parameter] public int MaxRoads { get; set; } = 400;
+
+    private IJSObjectReference? _module;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !OperatingSystem.IsBrowser())
+        {
+            return;
+        }
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/traffic3d.js");
+            await _module.InvokeVoidAsync("initTraffic3d", StageId, await BuildSceneDataAsync(), TipId);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            Logger.LogWarning("[Trafic] scène 3D non initialisée: {Message}", ex.Message);
+        }
+    }
+
+    /// <summary>Rebuild tubes from the (cached) latest snapshot.</summary>
+    public async Task RefreshAsync()
+    {
+        if (_module is null)
+        {
+            return;
+        }
+        try
+        {
+            await _module.InvokeVoidAsync("refreshTraffic3d", StageId, await BuildSceneDataAsync(), TipId);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private async Task<object> BuildSceneDataAsync()
+    {
+        var snapshot = await Traffic.GetSnapshotAsync();
+        return new
+        {
+            roads = snapshot.Roads.Where(r => r.Line is { Length: >= 2 }).Take(MaxRoads).Select(r => new
+            {
+                name = r.Name,
+                level = (int)r.Level,
+                speed = r.AverageSpeed,
+                maxSpeed = r.MaxSpeed,
+                count = r.SegmentCount,
+                line = r.Line!.Select(p => new double[] { p[0], p[1] }).ToArray(),
+            }).ToArray(),
+        };
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.InvokeVoidAsync("disposeTraffic3d", StageId);
+                await _module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            _module = null;
+        }
+    }
+}

@@ -61,10 +61,17 @@ public sealed class TrafficService
     // `select` keeps the payload small (drop fields the UI never reads).
     private const int PageSize = 100;
     private const string Query =
-        "?select=datetime,denomination,averagevehiclespeed,trafficstatus,traveltimereliability,vitesse_maxi,geo_shape";
+        "?select=datetime,predefinedlocationreference,denomination,averagevehiclespeed,trafficstatus,traveltimereliability,vitesse_maxi,geo_shape";
 
     private readonly HttpClient _http;
     private readonly ILogger<TrafficService> _logger;
+
+    // Small time cache: the /trafic page (chips+table) and its TrafficStage
+    // component (or the home-page teaser) fetch together; one paged download
+    // per window instead of two. The dataset itself refreshes every 5 minutes.
+    private static readonly TimeSpan CacheWindow = TimeSpan.FromMinutes(2);
+    private TrafficSnapshot? _cached;
+    private DateTimeOffset _cachedAt = DateTimeOffset.MinValue;
 
     public TrafficService(HttpClient http, ILogger<TrafficService> logger)
     {
@@ -74,8 +81,16 @@ public sealed class TrafficService
 
     public async Task<TrafficSnapshot> GetSnapshotAsync(CancellationToken ct = default)
     {
+        if (_cached is not null && DateTimeOffset.UtcNow - _cachedAt < CacheWindow)
+        {
+            return _cached;
+        }
+
         var all = new List<TrafficSegment>();
         int? total = null;
+        var localObserved = DateTimeOffset.MinValue;
+        var statuses = new Dictionary<TrafficLevel, int>();
+        var seenSegmentIds = new HashSet<string>();
         for (var page = 0; page < 30; page++)
         {
             var url = $"{ApiBase}{Query}&limit={PageSize}&offset={page * PageSize}";
@@ -85,7 +100,24 @@ public sealed class TrafficService
                 break;
             }
 
-            all.AddRange(response.Results);
+            foreach (var s in response.Results)
+            {
+                // Offset pagination can overlap while the feed updates mid-scan:
+                // dedupe on the segment reference + timestamp.
+                var key = $"{s.PredefinedLocationReference}|{s.Datetime}";
+                if (seenSegmentIds.Add(key))
+                {
+                    all.Add(s);
+                }
+
+                var level = ParseLevel(s.TrafficStatus);
+                statuses[level] = statuses.GetValueOrDefault(level) + 1;
+                if (DateTimeOffset.TryParse(s.Datetime, out var dt) && dt > localObserved)
+                {
+                    localObserved = dt;
+                }
+            }
+
             total = response.TotalCount;
             if (all.Count >= (total ?? 0))
             {
@@ -93,7 +125,19 @@ public sealed class TrafficService
             }
         }
 
-        return Aggregate(all, total ?? all.Count);
+        // Aggregate() recounts statuses from the deduped list; the incremental
+        // counters above are only used to pick the freshness stamp.
+        _ = statuses;
+        var snapshot = Aggregate(all, total ?? all.Count) with { };
+        // Recompute the observed stamp from the deduped set (Aggregate already
+        // did, but from parsed datetimes; localObserved is equivalent and exact).
+        if (localObserved != DateTimeOffset.MinValue)
+        {
+            snapshot = snapshot with { ObservedAt = localObserved };
+        }
+        _cached = snapshot;
+        _cachedAt = DateTimeOffset.UtcNow;
+        return snapshot;
     }
 
     internal static TrafficSnapshot Aggregate(IReadOnlyList<TrafficSegment> segments, int totalCount)
