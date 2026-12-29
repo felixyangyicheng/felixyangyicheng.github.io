@@ -1,0 +1,109 @@
+/* Page trafic 3D : stage sombre cohérente avec la scène du chien, chips
+   d'état, infobulle de survol et légende. */
+
+.cdl-t-title {
+    letter-spacing: -.01em;
+}
+
+.cdl-t-chips {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    flex-wrap: wrap;
+}
+
+.cdl-t-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    border: 1px solid var(--mud-palette-divider);
+    border-radius: 999px;
+    padding: .28rem .8rem;
+    font-size: .82rem;
+    background: var(--mud-palette-surface);
+}
+
+    .cdl-t-chip.small {
+        padding: .12rem .6rem;
+        font-size: .75rem;
+    }
+
+.cdl-t-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.cdl-t-stage-wrap {
+    position: relative;
+    background: linear-gradient(160deg, #0b1220 0%, #122a46 100%);
+    border-radius: 20px;
+    padding: 1rem;
+    overflow: hidden;
+}
+
+.cdl-t-stage {
+    position: relative;
+    width: 100%;
+    height: clamp(380px, 62vh, 640px);
+    touch-action: none;
+}
+
+    .cdl-t-stage ::deep canvas {
+        width: 100% !important;
+        height: 100% !important;
+        display: block;
+        border-radius: 14px;
+    }
+
+.cdl-t-tip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .15s ease;
+    background: rgba(14, 23, 38, .92);
+    border: 1px solid rgba(255, 255, 255, .18);
+    color: #eef3fa;
+    border-radius: 10px;
+    padding: .5rem .7rem;
+    font-size: .8rem;
+    line-height: 1.45;
+    max-width: 240px;
+    z-index: 5;
+}
+
+.cdl-t-legend {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding-top: .6rem;
+    color: rgba(238, 243, 250, .85);
+    font-size: .78rem;
+
+    span {
+        display: inline-flex;
+        align-items: center;
+        gap: .4rem;
+    }
+
+    i {
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        display: inline-block;
+    }
+}
+
+.cdl-t-hint {
+    margin-left: auto;
+    opacity: .6;
+}
+
+.cdl-t-table {
+    background: transparent;
+}

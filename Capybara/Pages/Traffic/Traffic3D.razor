@@ -1,0 +1,221 @@
+@page "/trafic"
+@implements IAsyncDisposable
+@inject Capybara.Services.Traffic.TrafficService Traffic
+@inject IJSRuntime JS
+@inject ILogger<Traffic3D> Logger
+
+<PageTitle>Trafic Rennes Métropole</PageTitle>
+
+<MudText Typo="Typo.h5" Class="cdl-t-title mb-1">Trafic routier en temps réel — Rennes Métropole</MudText>
+<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+    Open data <a href="https://data.rennesmetropole.fr/explore/dataset/etat-du-trafic-en-temps-reel/information/">Rennes Métropole</a>
+    (licence ODbL) · relevé @(_snapshot?.ObservedAt?.ToString("HH:mm") ?? "…") · rafraîchi toutes les 5 min
+</MudText>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-4">@_error</MudAlert>
+}
+
+<div class="cdl-t-chips mb-4">
+    @foreach (var (level, count) in StatusSummary())
+    {
+        <span class="cdl-t-chip" style="@($"border-color:{Capybara.Services.Traffic.TrafficRoad.ColorFor(level)}")">
+            <span class="cdl-t-dot" style="@($"background:{Capybara.Services.Traffic.TrafficRoad.ColorFor(level)}")"></span>
+            @Label(level) · <b>@count</b>
+        </span>
+    }
+    <MudButton OnClick="RefreshNowAsync" Variant="Variant.Text" Color="Color.Primary" Disabled="_refreshing" Size="Size.Small" Class="ms-auto">
+        @(_refreshing ? "Actualisation…" : "Actualiser")
+    </MudButton>
+</div>
+
+<div class="cdl-t-stage-wrap">
+    <div class="cdl-t-stage" id="cdl-traffic-canvas"></div>
+    <div class="cdl-t-tip" id="cdl-traffic-tip"></div>
+    <div class="cdl-t-legend">
+        <span><i style="background:#2A9D8F"></i>Fluide</span>
+        <span><i style="background:#E9A23B"></i>Chargé</span>
+        <span><i style="background:#E63946"></i>Congestionné</span>
+        <span><i style="background:#8E0E1C"></i>Imposs.</span>
+        <span class="cdl-t-hint">glisser = pivoter · molette = zoom · survol = détail</span>
+    </div>
+</div>
+
+<MudText Typo="Typo.subtitle1" Class="mt-6 mb-2">Les axes les plus chargés</MudText>
+<MudTable Items="TopRoads()" Hover="true" Dense="true" Class="cdl-t-table" Elevation="0">
+    <HeaderContent>
+        <MudTh>Axe</MudTh>
+        <MudTh>État</MudTh>
+        <MudTh>Vitesse moy.</MudTh>
+        <MudTh>Tronçons</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Axe">@context.Name</MudTd>
+        <MudTd DataLabel="État">
+            <span class="cdl-t-chip small" style="@($"border-color:{context.Color}")">
+                <span class="cdl-t-dot" style="@($"background:{context.Color}")"></span>@context.LevelLabel
+            </span>
+        </MudTd>
+        <MudTd DataLabel="Vitesse">@Math.Round(context.AverageSpeed) km/h</MudTd>
+        <MudTd DataLabel="Tronçons">@context.SegmentCount</MudTd>
+    </RowTemplate>
+</MudTable>
+
+@code {
+    private Capybara.Services.Traffic.TrafficSnapshot? _snapshot;
+    private IJSObjectReference? _module;
+    private bool _refreshing;
+    private string? _error;
+    private readonly CancellationTokenSource _cts = new();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !OperatingSystem.IsBrowser())
+        {
+            return;
+        }
+
+        await LoadAsync();
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/traffic3d.js");
+            await _module.InvokeVoidAsync("initTraffic3d", "cdl-traffic-canvas", BuildSceneData());
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            Logger.LogWarning("[Trafic] scène 3D non initialisée: {Message}", ex.Message);
+        }
+
+        // Background refresh on the dataset's own cadence (5 min).
+        _ = Task.Run(PollAsync);
+    }
+
+    private async Task PollAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(5));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_cts.Token))
+            {
+                await InvokeAsync(LoadAsync);
+                if (_module is not null)
+                {
+                    try
+                    {
+                        await _module.InvokeVoidAsync("refreshTraffic3d", "cdl-traffic-canvas", BuildSceneData());
+                    }
+                    catch (JSDisconnectedException)
+                    {
+                        return;
+                    }
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Page gone.
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        _refreshing = true;
+        try
+        {
+            _snapshot = await Traffic.GetSnapshotAsync(_cts.Token);
+            _error = _snapshot.TotalSegments == 0 ? "Aucune donnée disponible pour le moment." : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            _error = "Le service open data est momentanément injoignable.";
+            Logger.LogWarning(ex, "[Trafic] échec du chargement open data");
+        }
+        finally
+        {
+            _refreshing = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task RefreshNowAsync()
+    {
+        await LoadAsync();
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.InvokeVoidAsync("refreshTraffic3d", "cdl-traffic-canvas", BuildSceneData());
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+    }
+
+    private object BuildSceneData()
+    {
+        var roads = _snapshot?.Roads ?? [];
+        return new
+        {
+            roads = roads.Where(r => r.Line is { Length: >= 2 }).Take(400).Select(r => new
+            {
+                name = r.Name,
+                level = (int)r.Level,
+                speed = r.AverageSpeed,
+                maxSpeed = r.MaxSpeed,
+                count = r.SegmentCount,
+                line = r.Line!.Select(p => new double[] { p[0], p[1] }).ToArray(),
+            }).ToArray(),
+        };
+    }
+
+    private IEnumerable<(Capybara.Services.Traffic.TrafficLevel Level, int Count)> StatusSummary()
+    {
+        if (_snapshot is null)
+        {
+            yield break;
+        }
+        foreach (var level in new[]
+        {
+            Capybara.Services.Traffic.TrafficLevel.FreeFlow,
+            Capybara.Services.Traffic.TrafficLevel.Heavy,
+            Capybara.Services.Traffic.TrafficLevel.Congested,
+            Capybara.Services.Traffic.TrafficLevel.Impossible,
+            Capybara.Services.Traffic.TrafficLevel.Unknown,
+        })
+        {
+            yield return (level, _snapshot.StatusCounts.GetValueOrDefault(level));
+        }
+    }
+
+    private List<Capybara.Services.Traffic.TrafficRoad> TopRoads() =>
+        (_snapshot?.Roads ?? []).Take(15).ToList();
+
+    private static string Label(Capybara.Services.Traffic.TrafficLevel level) => level switch
+    {
+        Capybara.Services.Traffic.TrafficLevel.FreeFlow => "Fluide",
+        Capybara.Services.Traffic.TrafficLevel.Heavy => "Chargé",
+        Capybara.Services.Traffic.TrafficLevel.Congested => "Congestionné",
+        Capybara.Services.Traffic.TrafficLevel.Impossible => "Imposs.",
+        _ => "Inconnu",
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        _cts.Cancel();
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.InvokeVoidAsync("disposeTraffic3d", "cdl-traffic-canvas");
+                await _module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            _module = null;
+        }
+        _cts.Dispose();
+    }
+}

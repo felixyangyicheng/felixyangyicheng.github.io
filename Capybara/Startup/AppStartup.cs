@@ -34,6 +34,7 @@ public static class AppStartup
         services.AddSingleton<LazyLoader>();
 
         services.AddTransient<IMakerService, MakerService>();
+        services.AddScoped<Capybara.Services.Traffic.TrafficService>();
 
         services.AddSpeechSynthesis();
     }
