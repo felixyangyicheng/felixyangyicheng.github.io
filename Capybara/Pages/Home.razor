@@ -4,34 +4,52 @@
 
 @inject Capybara.Configuration.AppUrls Urls
 @inject MarkdownCacheService MarkdownCache
-<MudContainer>
-    <div class="cdl-hero">
-        <MudText Typo="Typo.h4">Capybara</MudText>
-        <MudText Typo="Typo.body1" Style="opacity:.85">
-            P'tits trucs en Blazor WebAssembly — quiz, utilitaires et documentations.
-        </MudText>
-    </div>
-    @if (Loading)
+
+<div class="cdl-hero">
+    <MudText Typo="Typo.h4">Capybara</MudText>
+    <MudText Typo="Typo.body1" Style="opacity:.85">
+        P'tits trucs en Blazor WebAssembly — quiz, utilitaires et documentations.
+    </MudText>
+</div>
+
+<MudGrid Class="mb-6">
+    @foreach (var f in Features)
     {
-
-        <Pulse />
+        <MudItem xs="12" sm="6" md="4">
+            <MudLink Href="@f.Href" Underline="Underline.None" Class="cdl-feature-link">
+                <MudPaper Class="cdl-feature pa-4 cdl-hoverable" Elevation="1">
+                    <div class="cdl-feature-head">
+                        <span class="cdl-feature-icon" style="@($"background:{f.Tint}")">
+                            <MudIcon Icon="@f.Icon" Color="@f.Color" Size="Size.Medium" />
+                        </span>
+                        <MudText Typo="Typo.subtitle1">@f.Title</MudText>
+                    </div>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">@f.Description</MudText>
+                </MudPaper>
+            </MudLink>
+        </MudItem>
     }
-    <MudPaper Class="cdl-readme pa-4 pa-sm-6 mb-4" Elevation="1">
-        <div style="width: 100%; height: 70vh;">
-            <div style="height: 100%; overflow-y: auto;">
-                @if (!string.IsNullOrEmpty(ErrorMessage))
-                {
-                    <MudAlert Severity="Severity.Warning">@ErrorMessage</MudAlert>
-                }
-                else
-                {
-                    @((MarkupString)HtmlString)
-                }
-            </div>
-        </div>
-    </MudPaper>
+</MudGrid>
 
-</MudContainer>
+<MudExpansionPanels Elevation="1">
+    <MudExpansionPanel Text="Portfolio (README)">
+        @if (Loading)
+        {
+            <Pulse />
+        }
+        <div style="width: 100%; max-height: 70vh; overflow-y: auto;">
+            @if (!string.IsNullOrEmpty(ErrorMessage))
+            {
+                <MudAlert Severity="Severity.Warning">@ErrorMessage</MudAlert>
+            }
+            else
+            {
+                @((MarkupString)HtmlString)
+            }
+        </div>
+    </MudExpansionPanel>
+</MudExpansionPanels>
+
 <details>
     <summary>Plus d'info/Mentions légales </summary>
     <MudGrid>
@@ -61,13 +79,52 @@
             </section>
         </MudItem>
     </MudGrid>
-
-
-
-
-
 </details>
+
 @code {
+    private record Feature(string Href, string Title, string Description, string Icon,
+                           Color Color, string Tint);
+
+    private static readonly Feature[] Features =
+    [
+        new("/guessflag", "Quiz drapeaux — départements",
+            "Reconnaissez les drapeaux des départements français.",
+            Icons.Material.Filled.Flag, Color.Info, "rgba(33,158,188,.12)"),
+        new("/countriesquiz", "Quiz drapeaux — pays",
+            "Le même, à l'échelle mondiale. Chronomètre inclus.",
+            Icons.Material.Filled.Public, Color.Info, "rgba(33,158,188,.12)"),
+        new("/guessbreed", "Quiz races de chiens",
+            "Devinez la race à partir de la photo, avec statistiques.",
+            Icons.Material.Filled.Pets, Color.Success, "rgba(42,157,143,.12)"),
+        new("/dominomain", "Dominos en ligne",
+            "Créez une salle et jouez en multijoueur (SignalR).",
+            Icons.Material.Filled.Dashboard, Color.Tertiary, "rgba(244,162,97,.14)"),
+        new("/file-transfer", "Transfert de fichiers",
+            "P2P via WebRTC, relai SignalR en secours, appairage par QR.",
+            Icons.Material.Filled.Send, Color.Primary, "rgba(18,70,126,.10)"),
+        new("/CodeScan", "Scanner QR",
+            "Décodez QR-codes et codes-barres avec la caméra.",
+            Icons.Material.Filled.QrCode2, Color.Primary, "rgba(18,70,126,.10)"),
+        new("/calendar", "Calendrier",
+            "Vue calendrier des disponibilités (Heron.MudCalendar).",
+            Icons.Material.Filled.DateRange, Color.Secondary, "rgba(230,57,70,.10)"),
+        new("/makeappointment", "Prendre rendez-vous",
+            "Choisissez un créneau et posez votre demande.",
+            Icons.Material.Filled.EventAvailable, Color.Secondary, "rgba(230,57,70,.10)"),
+        new("/chart", "Graphiques Apex",
+            "Démos de data-viz avec Blazor-ApexCharts.",
+            Icons.Material.Filled.ShowChart, Color.Primary, "rgba(18,70,126,.10)"),
+        new("/motomakers", "Données motos NHTSA",
+            "API VPIC : constructeurs et modèles en temps réel.",
+            Icons.Material.Filled.TwoWheeler, Color.Warning, "rgba(233,162,59,.14)"),
+        new("/SpeechSynthesis", "Synthèse vocale",
+            "Lisez des textes à voix haute via la Web Speech API.",
+            Icons.Material.Filled.RecordVoiceOver, Color.Info, "rgba(33,158,188,.12)"),
+        new("/PWANotif", "Notifications web push",
+            "Abonnez-vous et recevez une notification de test.",
+            Icons.Material.Filled.Notifications, Color.Warning, "rgba(233,162,59,.14)"),
+    ];
+
     private string HtmlString { get; set; } = "";
     private string? ErrorMessage { get; set; }
     private bool Loading { get; set; }
@@ -93,5 +150,4 @@
             Loading = false;
         }
     }
-
 }
