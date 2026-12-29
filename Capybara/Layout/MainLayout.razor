@@ -1,4 +1,5 @@
 @inherits LayoutComponentBase
+@inject IJSRuntime JS
 
 <MudThemeProvider @bind-IsDarkMode="@_isDarkMode" Theme="UiTheme.Current" />
 <MudDialogProvider />
@@ -50,6 +51,39 @@
     bool _drawerOpen = true;
     bool _isDarkMode = false;
 
+    // User theme choice is persisted across visits (localStorage) and defaults
+    // to the OS prefers-color-scheme on first load.
+    private const string ThemeStorageKey = "capybara-theme";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // Static prerender (publish-time) has no real JS runtime: keep the
+            // default light theme there; the browser pass applies the stored one.
+            if (!OperatingSystem.IsBrowser())
+            {
+                return;
+            }
+            try
+            {
+                var stored = await JS.InvokeAsync<string>("localStorage.getItem", ThemeStorageKey);
+                _isDarkMode = stored switch
+                {
+                    "dark" => true,
+                    "light" => false,
+                    // No stored choice: follow the OS preference.
+                    _ => await JS.InvokeAsync<bool>("eval", "matchMedia('(prefers-color-scheme: dark)').matches"),
+                };
+                StateHasChanged();
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+            {
+                // Private-mode browsers can deny localStorage; stay on light.
+            }
+        }
+    }
+
     void DrawerToggle()
     {
         _drawerOpen = !_drawerOpen;
@@ -58,5 +92,18 @@
     void ToggleDarkMode()
     {
         _isDarkMode = !_isDarkMode;
+        _ = SafeSetThemePreferenceAsync(_isDarkMode ? "dark" : "light");
+    }
+
+    private async Task SafeSetThemePreferenceAsync(string value)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("localStorage.setItem", ThemeStorageKey, value);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            // Storage unavailable: the toggle still works for this session.
+        }
     }
 }
