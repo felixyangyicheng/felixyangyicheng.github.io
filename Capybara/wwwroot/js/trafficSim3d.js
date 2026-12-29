@@ -185,7 +185,7 @@ export function initTrafficSim(containerId, data) {
     const scene = new THREE.Scene();
     scene.fog = new THREE.Fog(0xbfd4e8, 26, 70);
     const skyDay = new THREE.Color(0xbfd4e8);
-    const skyNight = new THREE.Color(0x0b1220);
+    const skyNight = new THREE.Color(0x28406b);
     const skyRain = new THREE.Color(0x8f9fb2);
     scene.background = skyDay.clone();
 
@@ -580,21 +580,21 @@ export function initTrafficSim(containerId, data) {
         scene.fog.color.copy(scene.background);
         scene.fog.near = r ? 18 : 40;
         scene.fog.far = r ? 90 : 150;
-        sun.intensity = n ? 0.30 : (r ? 1.2 : 2.4);
-        sun.color.setHex(n ? 0x9db8d8 : 0xfff3dc);
-        hemi.intensity = n ? 0.32 : (r ? 0.7 : 1.1);
-        grass.material.color.setHex(n ? 0x35422e : 0x7c9455);
-        asphaltMat.color.setHex(n ? 0x22252a : 0x3a3f46);
+        sun.color.setHex(n ? 0xb6cdea : 0xfff3dc);
+        sun.intensity = n ? 0.85 : (r ? 1.2 : 2.4);
+        hemi.intensity = n ? 0.85 : (r ? 0.7 : 1.1);
+        grass.material.color.setHex(n ? 0x55663f : 0x7c9455);
+        asphaltMat.color.setHex(n ? 0x3a3f47 : 0x3a3f46);
         asphaltMat.roughness = r ? 0.18 : 0.95;
-        walkMat.color.setHex(n ? 0x5c574e : 0xb9b2a4);
-        windowMat.emissiveIntensity = n ? 1.6 : 0.15;
+        walkMat.color.setHex(n ? 0x837d70 : 0xb9b2a4);
+        windowMat.emissiveIntensity = n ? 2.6 : 0.15;
         windowMat.emissive.setHex(n ? 0xffd98a : 0x1a2333);
         lampHeadMat.color.setHex(n ? 0xfff2c0 : 0x9aa0a8);
-        for (const gl of lampGlows) gl.material.opacity = n ? 0.85 : 0;
+        for (const gl of lampGlows) gl.material.opacity = n ? 1 : 0;
         for (const pl of lampPools) pl.visible = n;
-        poolMat.opacity = n ? 0.5 : 0;
-        headGlowMat.opacity = n ? 0.55 : 0;
-        tailGlowMat.opacity = n ? 0.5 : 0;
+        poolMat.opacity = n ? 0.8 : 0;
+        headGlowMat.opacity = n ? 0.85 : 0;
+        tailGlowMat.opacity = n ? 0.75 : 0;
         for (const rf of lampRefls) rf.material.opacity = r ? 0.30 : 0;
         rainPoints.visible = r;
     }
