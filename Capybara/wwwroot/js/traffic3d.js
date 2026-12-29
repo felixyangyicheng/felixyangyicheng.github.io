@@ -34,7 +34,7 @@ function project(roads) {
     const midLatRad = (cy * Math.PI) / 180;
     const spanX = Math.max((maxX - minX) * Math.cos(midLatRad), 1e-6);
     const spanY = Math.max(maxY - minY, 1e-6);
-    const scale = 12 / Math.max(spanX, spanY);
+    const scale = 15 / Math.max(spanX, spanY);
     const K = 111320 * scale;                    // metres per degree lon, scaled
     const toXY = ([lon, lat]) => [
         ((lon - cx) * Math.cos(midLatRad) * K) / 1000,
@@ -60,21 +60,22 @@ export function initTraffic3d(containerId, data, tipId) {
     renderer.domElement.setAttribute('aria-label', 'R\u00e9seau routier de Rennes M\u00e9tropole en 3D, color\u00e9 selon la congestion');
 
     const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f1a2b);
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
 
-    scene.add(new THREE.HemisphereLight(0xbfd7f0, 0x22314a, 1.0));
-    const key = new THREE.DirectionalLight(0xffffff, 1.8);
+    scene.add(new THREE.HemisphereLight(0xbfd7f0, 0x22314a, 1.3));
+    const key = new THREE.DirectionalLight(0xffffff, 2.2);
     key.position.set(6, 12, 8);
     scene.add(key);
 
     const ground = new THREE.Mesh(
-        new THREE.CircleGeometry(9.5, 64),
-        new THREE.MeshStandardMaterial({ color: 0x0e1726, roughness: 0.95, metalness: 0 }));
+        new THREE.CircleGeometry(11.5, 64),
+        new THREE.MeshStandardMaterial({ color: 0x1b2942, roughness: 0.95, metalness: 0 }));
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.02;
     scene.add(ground);
 
-    const grid = new THREE.GridHelper(18, 24, 0x24334d, 0x1b2942);
+    const grid = new THREE.GridHelper(22, 22, 0x3b5478, 0x27395a);
     grid.position.y = 0;
     scene.add(grid);
 
@@ -109,9 +110,9 @@ export function initTraffic3d(containerId, data, tipId) {
             if (pts.length < 2) continue;
             const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.3);
             const level = Math.min(4, Math.max(0, r.level | 0));
-            const radius = 0.045 + level * 0.03;
-            const geo = new THREE.TubeGeometry(curve, Math.min(48, pts.length * 8), radius, 8, false);
-            const emissive = level >= 3 ? 0.9 : level === 2 ? 0.4 : 0.15;
+            const radius = 0.085 + level * 0.055;
+            const geo = new THREE.TubeGeometry(curve, Math.min(64, Math.max(12, pts.length * 8)), radius, 10, false);
+            const emissive = level >= 3 ? 1.1 : level === 2 ? 0.55 : 0.3;
             const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
                 color: LEVEL_COLORS[level],
                 emissive: LEVEL_COLORS[level],
@@ -126,7 +127,7 @@ export function initTraffic3d(containerId, data, tipId) {
     }
 
     // --- simple custom orbit: drag = rotate, wheel = zoom ---
-    let azimuth = 0.6, elevation = 0.9, distance = 17;
+    let azimuth = 0.6, elevation = 0.95, distance = 13.5;
     let dragging = false, lastX = 0, lastY = 0;
     let autoSpin = !reducedMotion;
     let spinIdleTimer = 0;

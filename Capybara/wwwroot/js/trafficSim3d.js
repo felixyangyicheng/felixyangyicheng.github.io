@@ -209,11 +209,16 @@ export function initTrafficSim(containerId, data) {
     crossRoad.position.y = 0.004;
     scene.add(crossRoad);
 
-    // median with shrubs
-    const median = new THREE.Mesh(new THREE.BoxGeometry(ROAD_LEN * 2, 0.12, 0.9),
-        new THREE.MeshStandardMaterial({ color: 0x9aa46a, roughness: 1 }));
-    median.position.y = 0.06;
-    scene.add(median);
+    // median with shrubs — OPEN at the intersection (real crossroads have no
+    // median through the box; earlier versions let cross traffic plough through
+    // it, which read as cars crossing the boulevard out of nowhere)
+    const MEDIAN_GAP = 7;
+    for (const [a, b] of [[-ROAD_LEN, -MEDIAN_GAP], [MEDIAN_GAP, ROAD_LEN]]) {
+        const median = new THREE.Mesh(new THREE.BoxGeometry(b - a, 0.12, 0.9),
+            new THREE.MeshStandardMaterial({ color: 0x9aa46a, roughness: 1 }));
+        median.position.set((a + b) / 2, 0.06, 0);
+        scene.add(median);
+    }
 
     // lane dashes
     const dashMat = new THREE.MeshBasicMaterial({ color: 0xe8ecf2 });
@@ -228,12 +233,28 @@ export function initTrafficSim(containerId, data) {
         }
     }
 
-    // sidewalks
+    // sidewalks (also interrupted by the intersection) + stop lines
     const walkMat = new THREE.MeshStandardMaterial({ color: 0xb9b2a4, roughness: 1 });
     for (const side of [-1, 1]) {
-        const sw = new THREE.Mesh(new THREE.BoxGeometry(ROAD_LEN * 2, 0.16, 3.2), walkMat);
-        sw.position.set(0, 0.08, side * (ROAD_HALF + 1.6));
-        scene.add(sw);
+        for (const [a, b] of [[-ROAD_LEN, -MEDIAN_GAP - 3.7], [MEDIAN_GAP + 3.7, ROAD_LEN]]) {
+            if (b - a < 1) continue;
+            const sw = new THREE.Mesh(new THREE.BoxGeometry(b - a, 0.16, 3.2), walkMat);
+            sw.position.set((a + b) / 2, 0.08, side * (ROAD_HALF + 1.6));
+            scene.add(sw);
+        }
+    }
+    const stopMat = new THREE.MeshBasicMaterial({ color: 0xe8ecf2 });
+    for (const [x, z0, z1] of [[-MEDIAN_GAP - 0.5, -ROAD_HALF + 0.2, -0.5], [MEDIAN_GAP + 0.2, 0.5, ROAD_HALF - 0.2]]) {
+        const sl = new THREE.Mesh(new THREE.PlaneGeometry(0.35, z1 - z0), stopMat);
+        sl.rotation.x = -Math.PI / 2;
+        sl.position.set(x, 0.015, (z0 + z1) / 2);
+        scene.add(sl);
+    }
+    for (const z of [-MEDIAN_GAP - 0.5, MEDIAN_GAP + 0.2]) {
+        const sl = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.35), stopMat);
+        sl.rotation.x = -Math.PI / 2;
+        sl.position.set(0, 0.015, z);
+        scene.add(sl);
     }
 
     // --- buildings (Rennes: grey stone + red brick + timber accents) ---
@@ -323,13 +344,13 @@ export function initTrafficSim(containerId, data) {
         }
     }
 
-    // ---- zebra crossings (pedestrians walk along the gaps) ----
+    // ---- zebra crossings flanking the intersection (pedestrians walk the gaps) ----
     const zebraMat = new THREE.MeshBasicMaterial({ color: 0xdfe6ee });
-    for (const zx of [-9.5, 9.5]) {
+    for (const s of [-1, 1]) {
         for (let i = 0; i < 7; i++) {
             const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.55, ROAD_HALF * 2 - 0.4), zebraMat);
             bar.rotation.x = -Math.PI / 2;
-            bar.position.set(zx + i * 0.95, 0.016, 0);
+            bar.position.set(s * (MEDIAN_GAP + 0.8 + i * 0.95), 0.016, 0);
             scene.add(bar);
         }
     }
@@ -352,8 +373,8 @@ export function initTrafficSim(containerId, data) {
         const crossing = i < 3;
         const side = i % 2 === 0 ? 1 : -1;
         if (crossing) {
-            g.position.set(-9.5 + (i % 2) * 19, 0, side * (ROAD_HALF + 2.4));
-            peds.push({ mesh: g, mode: 'cross', x0: g.position.x, dir: side, t: Math.random() * 10, speed: 1.15 });
+            g.position.set((i % 2 === 0 ? -1 : 1) * (MEDIAN_GAP + 3.2), 0, side * (ROAD_HALF + 2.4));
+            peds.push({ mesh: g, mode: 'cross', dir: side, t: Math.random() * 10, speed: 1.15 });
         } else {
             const z = side * (ROAD_HALF + 1.1 + (i % 2) * 1.2);
             g.position.set(-26 + i * 8, 0, z);
@@ -479,31 +500,36 @@ export function initTrafficSim(containerId, data) {
     scene.add(solar);
     paintRadar(0);
 
-    // --- traffic lights at the crossing (main road green, cross red) ---
-    const lightPoles = [];
-    function makeSignal(z, facingMain) {
+    // --- proper 4-approach signalised crossroads -------------------------
+    // two-phase plan: main green 0-8s, main amber 8-10s, cross green 10-16s.
+    const signals = [];
+    const signalBoxMat = new THREE.MeshStandardMaterial({ color: 0x22262c });
+    const poleDarkMat = new THREE.MeshStandardMaterial({ color: 0x4c5563 });
+    function makeSignal(x, z, faceYaw, main) {
         const grp = new THREE.Group();
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 8),
-            new THREE.MeshStandardMaterial({ color: 0x4c5563 }));
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 8), poleDarkMat);
         pole.position.y = 1.3;
         grp.add(pole);
-        const box = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.62, 0.22),
-            new THREE.MeshStandardMaterial({ color: 0x22262c }));
-        box.position.y = 2.75;
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.66, 0.24), signalBoxMat);
+        box.position.y = 2.8;
         grp.add(box);
-        const r = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshBasicMaterial({ color: 0x551111 }));
-        r.position.set(0, 2.95, 0.12); grp.add(r);
-        const a = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshBasicMaterial({ color: 0x554411 }));
-        a.position.set(0, 2.75, 0.12); grp.add(a);
-        const g = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshBasicMaterial({ color: 0x114411 }));
-        g.position.set(0, 2.55, 0.12); grp.add(g);
-        grp.position.set(z === -1 ? 5.5 : -5.5, 0, z * (ROAD_HALF + 0.8));
-        if (!facingMain) grp.rotation.y = Math.PI / 2;
+        const lampZ = 0.14;
+        const red = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), new THREE.MeshBasicMaterial({ color: 0x551111 }));
+        red.position.set(0, 3.0, lampZ); grp.add(red);
+        const amber = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), new THREE.MeshBasicMaterial({ color: 0x554411 }));
+        amber.position.set(0, 2.8, lampZ); grp.add(amber);
+        const green = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), new THREE.MeshBasicMaterial({ color: 0x114411 }));
+        green.position.set(0, 2.6, lampZ); grp.add(green);
+        grp.position.set(x, 0, z);
+        grp.rotation.y = faceYaw; // lamps look back at the approaching traffic
         scene.add(grp);
-        lightPoles.push({ grp, red: r, amber: a, green: g, main: facingMain });
+        signals.push({ red, amber, green, main });
     }
-    makeSignal(-1, true);
-    makeSignal(1, true);
+    const HALF = Math.PI / 2;
+    makeSignal(-(MEDIAN_GAP + 1.1), -(ROAD_HALF + 1.0), -HALF, true); // eastbound approach (z<0 lanes)
+    makeSignal(MEDIAN_GAP + 1.1, ROAD_HALF + 1.0, HALF, true);        // westbound approach (z>0 lanes)
+    makeSignal(3.4, MEDIAN_GAP + 1.4, 0, false);                      // southbound cross approach
+    makeSignal(-3.4, -(MEDIAN_GAP + 1.4), Math.PI, false);             // northbound cross approach
 
     // --- vehicles on the main boulevard ---
     const roadGroup = new THREE.Group();
@@ -561,32 +587,67 @@ export function initTrafficSim(containerId, data) {
     let rafId = 0;
     const clock = new THREE.Clock();
 
+    // a lane is "free" for placement when no same-lane same-direction vehicle
+    // is anywhere near x (prevents spawn/recycle popping cars into a queue)
+    function laneFree(lane, x, dir) {
+        for (const o of cars) {
+            if (o.lane !== lane || o.dir !== dir) continue;
+            if (Math.abs(o.x - x) < 3.6) return false;
+        }
+        return true;
+    }
+
     function frameStep(dt, nowMs) {
+        // two-phase intersection: main green 0-8s, amber 8-10s, cross+pedestrians 10-16s
+        const cyc = (nowMs / 1000) % 16;
+        const mainGreen = cyc < 8;
+        const mainAmber = cyc >= 8 && cyc < 10;
+        const mainGo = mainGreen || mainAmber;   // amber still clears the box
+        const crossGo = cyc >= 10;
+        const walkGreen = cyc >= 10;
+
+        for (const S of signals) {
+            if (S.main) {
+                S.green.material.color.setHex(mainGreen ? 0x35d07f : 0x114411);
+                S.amber.material.color.setHex(mainAmber ? 0xffc94d : 0x554411);
+                S.red.material.color.setHex(!mainGo ? 0xff3b30 : 0x551111);
+            } else {
+                S.green.material.color.setHex(crossGo ? 0x35d07f : 0x114411);
+                S.amber.material.color.setHex(false ? 0xffc94d : 0x554411);
+                S.red.material.color.setHex(!crossGo ? 0xff3b30 : 0x551111);
+            }
+        }
+
         const cfg = laneTarget();
-        // maintain density around cfg.cars on the two same-direction halves
-        const want = cfg.cars;
-        if (cars.length < want && Math.random() < 0.6) {
-            spawnCar((Math.random() * 4) | 0);
+        // maintain density: spawn at the far end only into a free slot
+        if (cars.length < cfg.cars && Math.random() < 0.7) {
+            const lane = (Math.random() * 4) | 0;
+            const z = LANE_OFFSETS[lane & 3];
+            const dir = z < 0 ? 1 : -1;
+            const entry = -dir * (ROAD_LEN + 3);
+            if (laneFree(lane, entry, dir)) spawnCar(lane, entry);
         }
 
         const jam = signData.level >= 2;
+        const GATE = MEDIAN_GAP + 0.9;
         for (const c of cars) {
-            // speed from the level curve with per-car jitter + stop&go waves
             const wave = jam ? (0.55 + 0.45 * Math.sin((c.x - nowMs / 900) * 0.9)) : 1;
             const v = BASE_SPEED * cfg.speed * wave * (0.85 + 0.3 * (c.mesh.userData.bus ? 0.8 : 1)) * 0.95;
+            const prevX = c.x;
             c.x += c.dir * v * dt;
-            c.mesh.position.x = c.x;
             c.kmh = Math.abs(v) / BASE_SPEED * 60;
-            // keep spacing: don't overlap the car ahead on the same lane
-            for (const o of cars) {
-                if (o === c || o.lane !== c.lane || o.dir !== c.dir) continue;
-                const gap = (o.x - c.x) * c.dir;
-                if (gap > 0 && gap < 1.8 + (o.mesh.userData.bus ? 1.6 : 0.4)) {
-                    c.x -= c.dir * (1.8 + (o.mesh.userData.bus ? 1.6 : 0.4) - gap);
-                    c.mesh.position.x = c.x;
-                    break;
-                }
+
+            // stop line: halt at the gate when the light is red and the car
+            // was still outside the box on the previous step (no rubber-banding
+            // for vehicles that already entered during green)
+            if (!mainGo) {
+                if (c.dir > 0 && prevX < -GATE && c.x >= -GATE) { c.x = -GATE; }
+                else if (c.dir < 0 && prevX > GATE && c.x <= GATE) { c.x = GATE; }
+                else if (c.dir > 0 && c.x > -GATE && prevX < -GATE) { c.x = -GATE; }
+                else if (c.dir < 0 && c.x < GATE && prevX > GATE) { c.x = GATE; }
             }
+            c.mesh.position.x = c.x;
+
             // radar flash as the car passes the sign (approach lanes only)
             if (c.dir > 0 && !c.passed && c.x > RADAR_X - 0.5) {
                 c.passed = true;
@@ -594,29 +655,43 @@ export function initTrafficSim(containerId, data) {
                 radarHoldUntil = nowMs + 2500;
                 paintRadar(nowMs);
             }
-            // recycle
+
+            // recycle: only reappear on the entry side when that slot is free
             if (c.x > ROAD_LEN + 6 || c.x < -(ROAD_LEN + 6)) {
-                c.x = -c.dir * (ROAD_LEN + 4 + Math.random() * 8);
-                c.mesh.position.x = c.x;
-                c.passed = false;
+                const nx = -c.dir * (ROAD_LEN + 4 + Math.random() * 8);
+                if (laneFree(c.lane, nx, c.dir)) {
+                    c.x = nx;
+                    c.mesh.position.x = c.x;
+                    c.passed = c.dir > 0 && nx > RADAR_X;
+                }
             }
         }
 
-        // signal cycle: 8s main green, 2s amber, 6s cross green
-        const cyc = (nowMs / 1000) % 16;
-        const mainGreen = cyc < 8, mainAmber = cyc >= 8 && cyc < 10;
-        for (const L of lightPoles) {
-            L.red.material.color.setHex(!mainGreen && !mainAmber ? 0xff3b30 : 0x551111);
-            L.amber.material.color.setHex(mainAmber ? 0xffc94d : 0x554411);
-            L.green.material.color.setHex(mainGreen ? 0x35d07f : 0x114411);
+        // platoon chain per lane (fixes order once, no oscillation, no
+        // overlaps, bus lengths respected) — this is what replaces the old
+        // pairwise nudge that let buses rear-end cars
+        for (let lane = 0; lane < 4; lane++) {
+            const list = cars.filter(c => c.lane === lane);
+            if (list.length < 2) continue;
+            const dir = list[0].dir;
+            list.sort((a, b) => (b.x - a.x) * dir); // leader (ahead in travel direction) first
+            for (let i = 1; i < list.length; i++) {
+                const leader = list[i - 1];
+                const follower = list[i];
+                const minGap = 1.15 + (leader.mesh.userData.L + follower.mesh.userData.L) / 2;
+                if ((leader.x - follower.x) * dir < minGap) {
+                    follower.x = leader.x - dir * minGap;
+                    follower.mesh.position.x = follower.x;
+                }
+            }
         }
-        const crossGo = cyc >= 10;
+
         for (const cc of crossCars) {
-            // dir +1 travels from +z toward -z; it must halt just before the box.
-            const stopZ = cc.dir > 0 ? 5.4 : -5.4;
+            // dir +1 travels from +z toward -z; halt at its stop line on red
+            const stopZ = cc.dir > 0 ? GATE + 1.7 : -(GATE + 1.7);
             const approaching = cc.dir > 0
-                ? cc.z > stopZ && cc.z - stopZ < 2.2
-                : cc.z < stopZ && stopZ - cc.z < 2.2;
+                ? cc.z > stopZ && cc.z - stopZ < 2.6
+                : cc.z < stopZ && stopZ - cc.z < 2.6;
             const v = (!crossGo && approaching) ? 0 : 3.0;
             cc.z += (cc.dir > 0 ? -v : v) * dt;
             if (cc.z < -(ROAD_LEN + 8)) cc.z = ROAD_LEN + 8;
@@ -626,7 +701,6 @@ export function initTrafficSim(containerId, data) {
 
         // pedestrians: cross the boulevard on the zebra when cars are stopped,
         // stroll along the sidewalk otherwise
-        const walkGreen = cyc >= 10;
         for (const p of peds) {
             const m = p.mesh;
             if (p.mode === 'walk') {
@@ -649,8 +723,13 @@ export function initTrafficSim(containerId, data) {
             }
         }
 
-        // tram glides steadily along the median rails
-        tramX += tramDir * 5.2 * dt;
+        // tram: runs with the main flow, waits before the box on red
+        const tramFront = tramX + tramDir * 4.6;
+        const tramBlocked = !mainGo && ((tramDir > 0 && tramFront > -GATE - 0.4 && tramX < 0)
+            || (tramDir < 0 && tramFront < GATE + 0.4 && tramX > 0));
+        if (!tramBlocked) {
+            tramX += tramDir * 5.2 * dt;
+        }
         if (tramX > ROAD_LEN - 2) { tramDir = -1; tram.rotation.y = Math.PI; }
         if (tramX < -(ROAD_LEN - 2)) { tramDir = 1; tram.rotation.y = 0; }
         tram.position.x = tramX;

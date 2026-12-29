@@ -16,7 +16,14 @@
     touch-action: none;
 }
 
-    .cdl-t-stage ::deep canvas {
+    /* Scope the canvas sizing to THIS component's stage element: Blazor's
+       scoped-CSS attribute lives on ancestors outside the stage div too, so a
+       bare `::deep canvas` also matches the detached canvas of another page's
+       stage (e.g. the home sim when navigating to /trafic) and made that dead,
+       unpainted canvas cover the whole viewport — the reported "black screen"
+       on navigation. Anchoring at the component root (.b-xxxx) excludes any
+       canvas from another component. */
+    .cdl-t-stage ::deep .cdl-t-stage canvas {
         width: 100% !important;
         height: 100% !important;
         display: block;

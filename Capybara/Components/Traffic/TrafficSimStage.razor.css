@@ -57,7 +57,10 @@
     height: clamp(380px, 58vh, 620px);
 }
 
-    .cdl-s-stage ::deep canvas {
+    /* See TrafficStage.razor.css: anchor ::deep at the component root so a
+       detached canvas from ANOTHER page's stage can never be matched and
+       stretched over the viewport (the navigation "black screen" bug). */
+    .cdl-s-stage ::deep .cdl-s-stage canvas {
         width: 100% !important;
         height: 100% !important;
         display: block;
