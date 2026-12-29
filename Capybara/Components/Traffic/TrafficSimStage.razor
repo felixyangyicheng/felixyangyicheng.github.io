@@ -4,6 +4,14 @@
 @implements IAsyncDisposable
 
 <div class="cdl-s-stage-wrap">
+    <div class="cdl-s-meteo">
+        <button type="button" class="cdl-s-view @(_night ? "active" : "")" @onclick="ToggleNightAsync">
+            @(_night ? "Nuit ☾" : "Jour ☀")
+        </button>
+        <button type="button" class="cdl-s-view @(_rain ? "active" : "")" @onclick="ToggleRainAsync">
+            Pluie ☂
+        </button>
+    </div>
     <div class="cdl-s-views">
         @for (var i = 0; i < ViewNames.Length; i++)
         {
@@ -36,9 +44,40 @@
 
     private static readonly string[] ViewNames = ["Carrefour", "Radar", "Axe", "Aérien"];
     private int _view;
+    // Mirrors the JS default (night outside 07-19h local time) so the button
+    // label matches the scene on first paint.
+    private bool _night = DateTime.Now.Hour < 7 || DateTime.Now.Hour >= 19;
+    private bool _rain;
 
     private IJSObjectReference? _module;
     private Capybara.Services.Traffic.TrafficRoad? _featured;
+
+    private async Task ToggleNightAsync()
+    {
+        _night = !_night;
+        await SetOptionAsync("night", _night);
+    }
+
+    private async Task ToggleRainAsync()
+    {
+        _rain = !_rain;
+        await SetOptionAsync("rain", _rain);
+    }
+
+    private async Task SetOptionAsync(string key, bool value)
+    {
+        if (_module is null)
+        {
+            return;
+        }
+        try
+        {
+            await _module.InvokeVoidAsync("setTrafficSimOption", StageId, key, value);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
 
     private async Task SetViewAsync(int index)
     {

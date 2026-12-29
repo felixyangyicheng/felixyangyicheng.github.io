@@ -19,6 +19,15 @@
     flex-wrap: wrap;
 }
 
+.cdl-s-meteo {
+    position: absolute;
+    top: 1.4rem;
+    left: 1.4rem;
+    z-index: 6;
+    display: flex;
+    gap: .4rem;
+}
+
 .cdl-s-view {
     border: 1px solid rgba(255, 255, 255, .28);
     background: rgba(10, 18, 32, .55);

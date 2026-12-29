@@ -69,7 +69,7 @@ function ledText(ctx, w, h, speed, limit) {
     ctx.beginPath(); ctx.arc(cx + r * 0.22, h * (over ? 0.95 : 0.9), r * 0.09, 0, Math.PI * 2); ctx.fill();
 }
 
-function makeCar() {
+function makeCar(night) {
     const g = new THREE.Group();
     const color = CAR_COLORS[(Math.random() * CAR_COLORS.length) | 0];
     const isBus = Math.random() < 0.12;
@@ -92,12 +92,18 @@ function makeCar() {
         w.position.set(sx * L * 0.32, 0.09, sz * W * 0.5);
         g.add(w);
     }
-    // headlight dots so traffic direction reads clearly
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6),
-        new THREE.MeshBasicMaterial({ color: 0xfff6cf }));
-    lamp.position.set(L * 0.5, H * 0.6 + 0.09, 0);
-    g.add(lamp);
-    g.userData = { L, bus: isBus };
+    // head + tail lights (emissive at night, dull by day)
+    const headMat = new THREE.MeshBasicMaterial({ color: night ? 0xfff2c0 : 0xd8dde6 });
+    const tailMat = new THREE.MeshBasicMaterial({ color: night ? 0xff4136 : 0x7a2222 });
+    for (const sz of [-1, 1]) {
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), headMat);
+        lamp.position.set(L * 0.5, H * 0.6 + 0.09, sz * W * 0.3);
+        g.add(lamp);
+        const tail = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), tailMat);
+        tail.position.set(-L * 0.5, H * 0.6 + 0.09, sz * W * 0.3);
+        g.add(tail);
+    }
+    g.userData = { L, bus: isBus, headMat, tailMat };
     return g;
 }
 
@@ -141,10 +147,19 @@ export function initTrafficSim(containerId, data) {
 
     const scene = new THREE.Scene();
     scene.fog = new THREE.Fog(0xbfd4e8, 26, 70);
-    const sky = new THREE.Color(0xbfd4e8);
-    scene.background = sky;
+    const skyDay = new THREE.Color(0xbfd4e8);
+    const skyNight = new THREE.Color(0x0b1220);
+    const skyRain = new THREE.Color(0x8f9fb2);
+    scene.background = skyDay.clone();
 
     const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 200);
+
+    // --- day/night + weather state (defaults: night outside 07-19h local) ---
+    const hour = new Date().getHours();
+    const state = {
+        night: (hour < 7 || hour >= 19),
+        rain: false,
+    };
 
     // Orbit rig (shared with the network view's interaction model):
     // drag = rotate around the target, wheel = zoom, buttons = preset views.
@@ -173,7 +188,8 @@ export function initTrafficSim(containerId, data) {
     const sun = new THREE.DirectionalLight(0xfff3dc, 2.4);
     sun.position.set(10, 16, 6);
     scene.add(sun);
-    scene.add(new THREE.HemisphereLight(0xcfe4f7, 0x51603f, 1.1));
+    const hemi = new THREE.HemisphereLight(0xcfe4f7, 0x51603f, 1.1);
+    scene.add(hemi);
 
     // --- ground, roads, sidewalks ---
     const grass = new THREE.Mesh(new THREE.PlaneGeometry(120, 120),
@@ -267,6 +283,158 @@ export function initTrafficSim(containerId, data) {
         }
     }
 
+    // ---- street lamps (glow sprites at night, no extra real lights) ----
+    const lampGroup = new THREE.Group();
+    scene.add(lampGroup);
+    const lampHeadMat = new THREE.MeshBasicMaterial({ color: 0x9aa0a8 });
+    const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x4c5563, roughness: 0.7, metalness: 0.3 });
+    const lampGlows = [];
+    const lampRefls = [];
+    for (const side of [-1, 1]) {
+        for (let x = -24; x <= 24; x += 12) {
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 5.6, 8), lampPoleMat);
+            pole.position.set(x, 2.8, side * (ROAD_HALF + 4.6));
+            lampGroup.add(pole);
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.09, 0.09), lampPoleMat);
+            arm.position.set(x + (side > 0 ? -0.6 : 0.6), 5.5, side * (ROAD_HALF + 4.6));
+            lampGroup.add(arm);
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.2), lampHeadMat);
+            head.position.set(x + (side > 0 ? -1.2 : 1.2), 5.42, side * (ROAD_HALF + 4.6));
+            lampGroup.add(head);
+
+            const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+                color: 0xffe9b8, transparent: true, opacity: 0,
+                blending: THREE.AdditiveBlending, depthWrite: false,
+            }));
+            glow.position.copy(head.position);
+            glow.scale.set(2.6, 2.2, 1);
+            lampGroup.add(glow);
+            lampGlows.push(glow);
+
+            // wet-ground light streak (visible only when raining)
+            const refl = new THREE.Sprite(new THREE.SpriteMaterial({
+                color: 0xffe3a8, transparent: true, opacity: 0,
+                blending: THREE.AdditiveBlending, depthWrite: false,
+            }));
+            refl.position.set(head.position.x, 0.35, side > 0 ? ROAD_HALF - 2.5 : -(ROAD_HALF - 2.5));
+            refl.scale.set(0.8, 4.6, 1);
+            lampGroup.add(refl);
+            lampRefls.push(refl);
+        }
+    }
+
+    // ---- zebra crossings (pedestrians walk along the gaps) ----
+    const zebraMat = new THREE.MeshBasicMaterial({ color: 0xdfe6ee });
+    for (const zx of [-9.5, 9.5]) {
+        for (let i = 0; i < 7; i++) {
+            const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.55, ROAD_HALF * 2 - 0.4), zebraMat);
+            bar.rotation.x = -Math.PI / 2;
+            bar.position.set(zx + i * 0.95, 0.016, 0);
+            scene.add(bar);
+        }
+    }
+
+    // ---- pedestrians: sidewalk strollers + zebra crossers ----
+    const pedGroup = new THREE.Group();
+    scene.add(pedGroup);
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xd9b48f, roughness: 0.8 });
+    const pedColors = [0xc0392b, 0x34699e, 0x2a9d8f, 0xe9a23b, 0x5b6b85, 0x8e44ad];
+    const peds = [];
+    for (let i = 0; i < 7; i++) {
+        const g = new THREE.Group();
+        const cloth = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.52, 8),
+            new THREE.MeshStandardMaterial({ color: pedColors[i % pedColors.length], roughness: 0.8 }));
+        cloth.position.y = 0.42;
+        g.add(cloth);
+        const headM = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), skinMat);
+        headM.position.y = 0.82;
+        g.add(headM);
+        const crossing = i < 3;
+        const side = i % 2 === 0 ? 1 : -1;
+        if (crossing) {
+            g.position.set(-9.5 + (i % 2) * 19, 0, side * (ROAD_HALF + 2.4));
+            peds.push({ mesh: g, mode: 'cross', x0: g.position.x, dir: side, t: Math.random() * 10, speed: 1.15 });
+        } else {
+            const z = side * (ROAD_HALF + 1.1 + (i % 2) * 1.2);
+            g.position.set(-26 + i * 8, 0, z);
+            peds.push({ mesh: g, mode: 'walk', dir: i % 3 === 0 ? -1 : 1, z, speed: 1.0 });
+        }
+        pedGroup.add(g);
+    }
+
+    // ---- tram line down the median (Rennes-style yellow tram) ----
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x8a919c, metalness: 0.7, roughness: 0.35 });
+    for (const rz of [-0.3, 0.3]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(ROAD_LEN * 2, 0.05, 0.1), railMat);
+        rail.position.set(0, 0.15, rz);
+        scene.add(rail);
+    }
+    const tram = new THREE.Group();
+    const tramBodyMat = new THREE.MeshStandardMaterial({ color: 0xd7c654, roughness: 0.45, metalness: 0.25 });
+    const tramGlassMat = new THREE.MeshStandardMaterial({ color: 0x22314a, roughness: 0.15, metalness: 0.4 });
+    for (const cxOff of [-2.3, 1.9]) {
+        const car = new THREE.Mesh(new THREE.BoxGeometry(4.1, 1.5, 0.95), tramBodyMat);
+        car.position.set(cxOff, 0.95, 0);
+        tram.add(car);
+        const band = new THREE.Mesh(new THREE.BoxGeometry(4.12, 0.45, 0.97), tramGlassMat);
+        band.position.set(cxOff, 1.25, 0);
+        tram.add(band);
+    }
+    const pantograph = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, 0.7), railMat);
+    pantograph.position.set(-2.3, 1.9, 0);
+    tram.add(pantograph);
+    const tramLampMat = new THREE.MeshBasicMaterial({ color: 0xfff2c0 });
+    const tramTailMat = new THREE.MeshBasicMaterial({ color: 0x992222 });
+    for (const [mat, ox] of [[tramLampMat, 4.4], [tramTailMat, -4.5]]) {
+        const l = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), mat);
+        l.position.set(ox, 0.75, 0);
+        tram.add(l);
+    }
+    tram.position.y = 0.05;
+    tram.position.x = -20;
+    scene.add(tram);
+    let tramX = -20, tramDir = 1;
+
+    // ---- rain particles ----
+    const RAIN_N = 900;
+    const rainGeo = new THREE.BufferGeometry();
+    const rainPos = new Float32Array(RAIN_N * 3);
+    for (let i = 0; i < RAIN_N; i++) {
+        rainPos[i * 3] = (Math.random() - 0.5) * 60;
+        rainPos[i * 3 + 1] = Math.random() * 18;
+        rainPos[i * 3 + 2] = (Math.random() - 0.5) * 60;
+    }
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+    const rainMat = new THREE.PointsMaterial({
+        color: 0x9fb8d8, size: 0.07, transparent: true, opacity: 0.55, depthWrite: false,
+    });
+    const rainPoints = new THREE.Points(rainGeo, rainMat);
+    rainPoints.visible = false;
+    scene.add(rainPoints);
+
+    // ---- apply day/night + weather to every material in one place ----
+    function applyTimeOfDay() {
+        const n = state.night, r = state.rain;
+        scene.background.copy(n ? skyNight : (r ? skyRain : skyDay));
+        scene.fog.color.copy(scene.background);
+        scene.fog.far = r ? 48 : 70;
+        sun.intensity = n ? 0.30 : (r ? 1.2 : 2.4);
+        sun.color.setHex(n ? 0x9db8d8 : 0xfff3dc);
+        hemi.intensity = n ? 0.32 : (r ? 0.7 : 1.1);
+        grass.material.color.setHex(n ? 0x35422e : 0x7c9455);
+        asphaltMat.color.setHex(n ? 0x22252a : 0x3a3f46);
+        asphaltMat.roughness = r ? 0.18 : 0.95;
+        walkMat.color.setHex(n ? 0x5c574e : 0xb9b2a4);
+        windowMat.emissiveIntensity = n ? 1.6 : 0.15;
+        windowMat.emissive.setHex(n ? 0xffd98a : 0x1a2333);
+        lampHeadMat.color.setHex(n ? 0xfff2c0 : 0x9aa0a8);
+        for (const gl of lampGlows) gl.material.opacity = n ? 0.55 : 0;
+        for (const rf of lampRefls) rf.material.opacity = r ? 0.30 : 0;
+        tramLampMat.color.setHex(n ? 0xfff6cf : 0xd8dde6);
+        rainPoints.visible = r;
+    }
+    applyTimeOfDay();
+
     // --- street sign with the LIVE axis name (searched/displayed per data) ---
     const signData = normalize(data);
     const namePlate = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9),
@@ -345,7 +513,7 @@ export function initTrafficSim(containerId, data) {
     function spawnCar(lane, forcedX) {
         const dir = lane < 0 ? 1 : -1; // left half of the median drives +X… (France: right side)
         // France drives on the RIGHT: lanes with z<0 go -X? Keep: z<0 => dir=+1 toward +X.
-        const car = makeCar();
+        const car = makeCar(state.night);
         const laneZ = LANE_OFFSETS[lane & 3];
         const d = laneZ < 0 ? 1 : -1;
         car.position.z = laneZ;
@@ -371,7 +539,7 @@ export function initTrafficSim(containerId, data) {
     // cross-road vehicles (few, obey the signal)
     const crossCars = [];
     for (let i = 0; i < 3; i++) {
-        const car = makeCar();
+        const car = makeCar(state.night);
         const d = i % 2 === 0 ? 1 : -1;
         car.rotation.y = d > 0 ? -Math.PI / 2 : Math.PI / 2;
         car.position.set((i % 2 === 0 ? 1.85 : -1.85), 0, d * (10 + i * 7));
@@ -454,6 +622,52 @@ export function initTrafficSim(containerId, data) {
             if (cc.z < -(ROAD_LEN + 8)) cc.z = ROAD_LEN + 8;
             if (cc.z > ROAD_LEN + 8) cc.z = -(ROAD_LEN + 8);
             cc.mesh.position.z = cc.z;
+        }
+
+        // pedestrians: cross the boulevard on the zebra when cars are stopped,
+        // stroll along the sidewalk otherwise
+        const walkGreen = cyc >= 10;
+        for (const p of peds) {
+            const m = p.mesh;
+            if (p.mode === 'walk') {
+                m.position.x += p.dir * p.speed * dt * (state.rain ? 0.7 : 1);
+                if (m.position.x > 28) p.dir = -1;
+                if (m.position.x < -28) p.dir = 1;
+                m.position.y = Math.abs(Math.sin(m.position.x * 2.2)) * 0.03;
+                m.rotation.y = p.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+            } else {
+                const atCurb = p.dir > 0 ? m.position.z < -ROAD_HALF - 0.6 : m.position.z > ROAD_HALF + 0.6;
+                if (walkGreen || !atCurb) {
+                    m.position.z -= p.dir * p.speed * dt * (state.rain ? 0.8 : 1);
+                    m.position.y = Math.abs(Math.sin((m.position.z + p.t) * 3.1)) * 0.03;
+                } else {
+                    m.position.y = 0; // waiting politely at the light
+                }
+                if (p.dir > 0 && m.position.z > ROAD_HALF + 2.4) { m.position.z = -(ROAD_HALF + 2.4); }
+                if (p.dir < 0 && m.position.z < -(ROAD_HALF + 2.4)) { m.position.z = ROAD_HALF + 2.4; }
+                m.rotation.y = p.dir > 0 ? -Math.PI / 2 : Math.PI / 2;
+            }
+        }
+
+        // tram glides steadily along the median rails
+        tramX += tramDir * 5.2 * dt;
+        if (tramX > ROAD_LEN - 2) { tramDir = -1; tram.rotation.y = Math.PI; }
+        if (tramX < -(ROAD_LEN - 2)) { tramDir = 1; tram.rotation.y = 0; }
+        tram.position.x = tramX;
+
+        // rain streaks fall (only pay for it when visible)
+        if (state.rain) {
+            const pos = rainGeo.attributes.position.array;
+            for (let i = 0; i < RAIN_N; i++) {
+                pos[i * 3 + 1] -= 24 * dt;
+                pos[i * 3] += 2.2 * dt; // wind slant
+                if (pos[i * 3 + 1] < 0) {
+                    pos[i * 3 + 1] = 18;
+                    pos[i * 3] = (Math.random() - 0.5) * 60;
+                    pos[i * 3 + 2] = (Math.random() - 0.5) * 60;
+                }
+            }
+            rainGeo.attributes.position.needsUpdate = true;
         }
 
         if (nowMs >= radarHoldUntil) paintRadar(nowMs);
@@ -546,6 +760,17 @@ export function initTrafficSim(containerId, data) {
     if (reducedMotion) { frameStep(0.016, performance.now()); applyCamera(); renderer.render(scene, camera); }
     else rafId = requestAnimationFrame(loop);
 
+    function applyCarLights() {
+        for (const c of cars) {
+            c.mesh.userData.headMat.color.setHex(state.night ? 0xfff2c0 : 0xd8dde6);
+            c.mesh.userData.tailMat.color.setHex(state.night ? 0xff4136 : 0x7a2222);
+        }
+        for (const cc of crossCars) {
+            cc.mesh.userData.headMat.color.setHex(state.night ? 0xfff2c0 : 0xd8dde6);
+            cc.mesh.userData.tailMat.color.setHex(state.night ? 0xff4136 : 0x7a2222);
+        }
+    }
+
     const api = {
         update(newData) {
             Object.assign(signData, normalize(newData));
@@ -566,6 +791,14 @@ export function initTrafficSim(containerId, data) {
                 renderer.render(scene, camera);
             }
         },
+        setOption(key, value) {
+            if (key !== 'night' && key !== 'rain') return;
+            state[key] = !!value;
+            applyTimeOfDay();
+            if (key === 'night') applyCarLights();
+            if (reducedMotion) { frameStep(0.016, performance.now()); renderer.render(scene, camera); }
+        },
+        getState() { return { night: state.night, rain: state.rain }; },
         dispose,
     };
     instances.set(containerId, api);
@@ -579,6 +812,15 @@ export function updateTrafficSim(containerId, data) {
 
 export function setTrafficSimView(containerId, index) {
     instances.get(containerId)?.setView(index);
+}
+
+export function setTrafficSimOption(containerId, key, value) {
+    instances.get(containerId)?.setOption(key, value);
+}
+
+export function getTrafficSimState(containerId) {
+    const a = instances.get(containerId);
+    return a ? a.getState() : null;
 }
 
 export function disposeTrafficSim(containerId) {
