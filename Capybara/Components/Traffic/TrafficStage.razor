@@ -36,7 +36,7 @@
         }
         try
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/traffic3d.js");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/traffic3d.js?v=13");
             await _module.InvokeVoidAsync("initTraffic3d", StageId, await BuildSceneDataAsync(), TipId);
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)

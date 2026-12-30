@@ -565,7 +565,10 @@ export function initTrafficSim(containerId, data) {
             // bodies z-fought and looked like flashing colour changes.
             const px = i === 2 ? -(MEDIAN_GAP + 1.7) : (i % 2 === 0 ? -1 : 1) * (MEDIAN_GAP + 2.6);
             g.position.set(px, 0, side * (ROAD_HALF + 2.4));
-            peds.push({ mesh: g, mode: 'cross', dir: side, phase: 'wait', t: Math.random() * 10, speed: 1.15 });
+            // 2.3 u/s matches the scene's own ~10x time compression (cars run
+            // a compressed 50 km/h); at the old 1.15 crossers were still
+            // standing on the far zebra well into the next vehicle green
+            peds.push({ mesh: g, mode: 'cross', dir: side, phase: 'wait', t: Math.random() * 10, speed: 2.3 });
         } else {
             const z = side * (ROAD_HALF + 1.1 + (i % 2) * 1.2);
             g.position.set(-26 + i * 8, 0, z);
@@ -1005,11 +1008,26 @@ export function initTrafficSim(containerId, data) {
         const crossGreen = cyc >= 10 && cyc < 14 && (boxClear || cyc < 11.5);
         const crossGo = cyc >= 10 && (boxClear || cyc < 11.5);
         const crossAmber = crossGo && cyc >= 14;
-        const walkGreen = crossGo;
+        // JAMIN (piéton décalé): the walk green starts 1.5 s AFTER the vehicle
+        // red, so the last cars released on green/amber have fully crossed the
+        // zebras before pedestrians set foot on them. The reported "cars
+        // crossing the zebra although it is red" were exactly those clearance
+        // runs colliding in time with pedestrians stepping off the curb.
+        const walkGreen = crossGo && cyc >= 11.5;
         // yield guard: when main green returns, cars still queued at the line
         // wait one extra beat if a late cross car is still on the carriageway
         const crossOnBlvd = crossCars.some(cc => Math.abs(cc.z) < ROAD_HALF + 1.2);
         const mainHalt = !mainGreen || crossOnBlvd;
+        // R412-6: a crosswalk must be yielded to until its last walker leaves.
+        // Each stop line holds independently while ITS OWN zebra is occupied,
+        // and committed cars leaving the junction halt just before the far
+        // zebra rather than cutting across pedestrians who still have the walk.
+        const pedOnW = peds.some(p => p.mode === 'cross' && p.phase === 'cross' && p.mesh.position.x < 0
+            && Math.abs(p.mesh.position.z) < ROAD_HALF + 0.8);
+        const pedOnE = peds.some(p => p.mode === 'cross' && p.phase === 'cross' && p.mesh.position.x > 0
+            && Math.abs(p.mesh.position.z) < ROAD_HALF + 0.8);
+        const haltW = mainHalt || pedOnW;   // west line regulates the eastbound queue
+        const haltE = mainHalt || pedOnE;   // east line regulates the westbound queue
 
         for (const S of signals) {
             if (S.main) {
@@ -1062,15 +1080,22 @@ export function initTrafficSim(containerId, data) {
             // mid-approach). Cars still behind the line are held CONTINUOUSLY
             // from the first amber/red frame — the old one-shot clamp caught
             // only the crossing frame, so queues crept through the red.
-            if (!mainHalt && state.mode === 'ville') {
+            const haltSide = c.dir > 0 ? haltW : haltE;
+            if (!haltSide && state.mode === 'ville') {
                 if (c.dir > 0 && prevX <= -GATE && c.x > -GATE) c.committed = true;
                 else if (c.dir < 0 && prevX >= GATE && c.x < GATE) c.committed = true;
             }
             if (Math.abs(c.x) <= MEDIAN_GAP) c.committed = true;
             if (c.dir > 0 ? c.x > GATE : c.x < -GATE) c.committed = false; // junction cleared
-            if (state.mode === 'ville' && mainHalt && !c.committed) {
+            if (state.mode === 'ville' && haltSide && !c.committed) {
                 if (c.dir > 0 && c.x > -GATE && c.x < 0) { c.x = -GATE; }
                 else if (c.dir < 0 && c.x < GATE && c.x > 0) { c.x = GATE; }
+            }
+            // committed cars reaching the FAR zebra while pedestrians still
+            // hold it stop nose-before-the-stripes instead of driving through
+            if (state.mode === 'ville' && c.committed) {
+                if (c.dir > 0 && pedOnE && c.x > MEDIAN_GAP && c.x < 7.7) { c.x = 7.55; }
+                else if (c.dir < 0 && pedOnW && c.x < -MEDIAN_GAP && c.x > -7.7) { c.x = -7.55; }
             }
             c.mesh.position.x = c.x;
 
@@ -1162,7 +1187,7 @@ export function initTrafficSim(containerId, data) {
             const bikeGate = GATE - 1.4;
             for (const b of bikes) {
                 const gateX = b.dir > 0 ? -bikeGate : bikeGate;
-                const waiting = mainHalt && (b.dir > 0 ? b.x < gateX : b.x > gateX);
+                const waiting = (b.dir > 0 ? haltW : haltE) && (b.dir > 0 ? b.x < gateX : b.x > gateX);
                 const v = waiting ? 0 : 3.1 * (state.rain ? 0.8 : 1);
                 b.x += b.dir * v * dt;
                 b.mesh.position.x = b.x;
