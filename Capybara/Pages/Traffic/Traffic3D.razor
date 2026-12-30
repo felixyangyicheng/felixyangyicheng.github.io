@@ -69,7 +69,7 @@
 
         // Background refresh on the dataset's own cadence (5 min). The stage
         // component pulls from the service's shared cache, so one download
-        // feeds both the numbers and the 3D view.
+        // feeds both the numbers and the animated map.
         _ = Task.Run(PollAsync);
     }
 

@@ -30,6 +30,15 @@
         border-radius: 14px;
     }
 
+    /* d3 map stage (2D): same sizing contract as the canvas above —
+       anchored at the component root so another page's stage never matches. */
+    .cdl-t-stage ::deep .cdl-t-stage svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+        border-radius: 14px;
+    }
+
 .cdl-t-tip {
     position: absolute;
     top: 0;

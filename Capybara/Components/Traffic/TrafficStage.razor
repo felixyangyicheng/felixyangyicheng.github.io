@@ -6,7 +6,7 @@
 <div class="cdl-t-stage-wrap">
     <div class="cdl-t-stage" id="@StageId">
         @* corner badge: scene version, bumped with the ?v= cache bust *@
-        <span class="cdl-t-ver" title="traffic3d.js?v=15">Réseau v15</span>
+        <span class="cdl-t-ver" title="trafficD3.js?v=16">Réseau v16</span>
     </div>
     <div class="cdl-t-tip" id="@TipId"></div>
     @if (ShowLegend)
@@ -16,7 +16,7 @@
             <span><i style="background:#E9A23B"></i>Chargé</span>
             <span><i style="background:#E63946"></i>Congestionné</span>
             <span><i style="background:#8E0E1C"></i>Imposs.</span>
-            <span class="cdl-t-hint">glisser = pivoter · molette = zoom · survol = détail</span>
+            <span class="cdl-t-hint">glisser = déplacer · molette = zoom · double-clic = recentrer · survol = détail</span>
         </div>
     }
 </div>
@@ -39,7 +39,7 @@
         }
         try
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/traffic3d.js?v=15");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/trafficD3.js?v=16");
             await _module.InvokeVoidAsync("initTraffic3d", StageId, await BuildSceneDataAsync(), TipId);
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)
@@ -48,7 +48,7 @@
         }
     }
 
-    /// <summary>Rebuild tubes from the (cached) latest snapshot.</summary>
+    /// <summary>Rebuild the d3 map from the (cached) latest snapshot.</summary>
     public async Task RefreshAsync()
     {
         if (_module is null)
