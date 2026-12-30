@@ -559,9 +559,13 @@ export function initTrafficSim(containerId, data) {
         const crossing = i < 3;
         const side = i % 2 === 0 ? 1 : -1;
         if (crossing) {
-            // walking across the boulevard on the zebra at x ≈ ±9.6
-            g.position.set((i % 2 === 0 ? -1 : 1) * (MEDIAN_GAP + 2.6), 0, side * (ROAD_HALF + 2.4));
-            peds.push({ mesh: g, mode: 'cross', dir: side, t: Math.random() * 10, speed: 1.15 });
+            // walking across the boulevard on the zebra at x ≈ ±9.6. The third
+            // crosser is offset 1 unit along x: two crossers used to spawn at
+            // identical positions and move in lockstep, so their red and green
+            // bodies z-fought and looked like flashing colour changes.
+            const px = i === 2 ? -(MEDIAN_GAP + 1.7) : (i % 2 === 0 ? -1 : 1) * (MEDIAN_GAP + 2.6);
+            g.position.set(px, 0, side * (ROAD_HALF + 2.4));
+            peds.push({ mesh: g, mode: 'cross', dir: side, phase: 'wait', t: Math.random() * 10, speed: 1.15 });
         } else {
             const z = side * (ROAD_HALF + 1.1 + (i % 2) * 1.2);
             g.position.set(-26 + i * 8, 0, z);
@@ -754,16 +758,20 @@ export function initTrafficSim(containerId, data) {
         new THREE.MeshBasicMaterial({ map: radarTexture }));
     radarScreen.position.z = 0.075;
     radarPanel.add(radarScreen);
-    radarPanel.position.set(RADAR_X + 0.4, 2.3, -1.6);
+    // NB the zebra in front of the +X approach spans x 7.9..11.3 across the
+    // carriageway: the sign used to stand at z=-1.6 (middle of the pedestrian
+    // path). It now sits on the sidewalk behind the crossing, still facing the
+    // oncoming +X lanes.
+    radarPanel.position.set(RADAR_X + 0.4, 2.3, -8.7);
     radarPanel.rotation.y = -Math.PI / 2 - 0.35; // face oncoming +X traffic
     scene.add(radarPanel);
     const radarPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.7, 10),
         new THREE.MeshStandardMaterial({ color: 0x8a919c }));
-    radarPole.position.set(RADAR_X + 0.4, 0.85, -1.6);
+    radarPole.position.set(RADAR_X + 0.4, 0.85, -8.7);
     scene.add(radarPole);
     const solar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.6),
         new THREE.MeshStandardMaterial({ color: 0x1c2b45, metalness: 0.6, roughness: 0.35 }));
-    solar.position.set(RADAR_X + 0.4, 3.15, -1.6);
+    solar.position.set(RADAR_X + 0.4, 3.15, -8.7);
     solar.rotation.x = -0.5;
     scene.add(solar);
     paintRadar(0);
@@ -877,7 +885,7 @@ export function initTrafficSim(containerId, data) {
         const car = makeCar(state.night);
         const d = i % 2 === 0 ? 1 : -1;
         car.rotation.y = d > 0 ? -Math.PI / 2 : Math.PI / 2;
-        car.position.set((i % 2 === 0 ? 1.85 : -1.85), 0, d * (10 + i * 7));
+        car.position.set((i % 2 === 0 ? 1.85 : -1.85), 0, d * (15.5 + i * 7));
         roadGroup.add(car);
         crossCars.push({ mesh: car, dir: d, z: car.position.z });
     }
@@ -936,8 +944,17 @@ export function initTrafficSim(containerId, data) {
         // switch, and side-road cars used to plough into them mid-box
         // (the reported centre-of-intersection collisions/clipping).
         const boxClear = !cars.some(c => Math.abs(c.x) < MEDIAN_GAP + 1.6);
-        const crossGo = cyc >= 10 && (boxClear || cyc < 14); // hard cap: never green-blocked forever
+        // hard cap (never green-blocked forever) but kept TIGHT: a cross car
+        // needs ~6 s to clear the boulevard at its crossing speed, so nobody
+        // may be admitted after the middle of the phase — late admissions are
+        // exactly what used to sit on the carriageway when main green returned
+        // and got ploughed into (the reported cross-road clipping).
+        const crossGo = cyc >= 10 && (boxClear || cyc < 11.5);
         const walkGreen = crossGo;
+        // yield guard: when main green returns, cars still queued at the line
+        // wait one extra beat if a late cross car is still on the carriageway
+        const crossOnBlvd = crossCars.some(cc => Math.abs(cc.z) < ROAD_HALF + 1.2);
+        const mainHalt = !mainGo || (mainGreen && crossOnBlvd);
 
         for (const S of signals) {
             if (S.main) {
@@ -972,18 +989,20 @@ export function initTrafficSim(containerId, data) {
             const kind = c.mesh.userData;
             const v = BASE_SPEED * cfg.speed * laneSpeedScale() * wave
                 * (kind.moto ? 1.25 : (0.85 + 0.3 * (kind.bus ? 0.8 : 1))) * 0.95;
-            const prevX = c.x;
             c.x += c.dir * v * dt;
             c.kmh = Math.abs(v) / BASE_SPEED * 60;
 
-            // stop line: halt at the gate when the light is red and the car
-            // was still outside the box on the previous step (no rubber-banding
-            // for vehicles that already entered during green)
-            if (!mainGo) {
-                if (c.dir > 0 && prevX < -GATE && c.x >= -GATE) { c.x = -GATE; }
-                else if (c.dir < 0 && prevX > GATE && c.x <= GATE) { c.x = GATE; }
-                else if (c.dir > 0 && c.x > -GATE && prevX < -GATE) { c.x = -GATE; }
-                else if (c.dir < 0 && c.x < GATE && prevX > GATE) { c.x = GATE; }
+            // Stop line, held CONTINUOUSLY: the old one-shot clamp only
+            // caught the exact frame a car crossed the line, so the whole
+            // queue crept through the red a few centimetres per frame (cars
+            // "never stopping at red"). A vehicle that has entered the
+            // junction box is committed and always clears it — no
+            // rubber-banding for vehicles released during green.
+            if (Math.abs(c.x) <= MEDIAN_GAP) c.committed = true;
+            if (c.dir > 0 ? c.x > GATE : c.x < -GATE) c.committed = false; // junction cleared
+            if (state.mode === 'ville' && mainHalt && !c.committed) {
+                if (c.dir > 0 && c.x > -GATE && c.x < 0) { c.x = -GATE; }
+                else if (c.dir < 0 && c.x < GATE && c.x > 0) { c.x = GATE; }
             }
             c.mesh.position.x = c.x;
 
@@ -1027,13 +1046,27 @@ export function initTrafficSim(containerId, data) {
 
         for (const cc of crossCars) {
             // dir +1 travels from +z toward -z; halt at its stop line (before
-            // the zebra) on red
+            // the zebra) on red — but only OUTSIDE the carriageway: once on
+            // the boulevard the car is committed and keeps crossing (faster
+            // than before, so the crossing fits inside the green window
+            // instead of lingering into the main phase). While red, cars
+            // still queue up the side road behind the line / the car ahead.
             const stopZ = cc.dir > 0 ? GATE + 0.3 : -(GATE + 0.3);
-            const approaching = cc.dir > 0
-                ? cc.z > stopZ && cc.z - stopZ < 3.2
-                : cc.z < stopZ && stopZ - cc.z < 3.2;
-            const v = (!crossGo && approaching) ? 0 : 3.0;
-            cc.z += (cc.dir > 0 ? -v : v) * dt;
+            const onBlvd = Math.abs(cc.z) < ROAD_HALF;
+            let target = null;
+            if (!crossGo && !onBlvd) {
+                target = stopZ;
+                for (const o of crossCars) {
+                    if (o === cc || o.dir !== cc.dir) continue;
+                    const inFront = cc.dir > 0 ? o.z < cc.z : o.z > cc.z;
+                    if (!inFront) continue;
+                    const minZ = cc.dir > 0 ? o.z + 2.4 : o.z - 2.4;
+                    target = cc.dir > 0 ? Math.max(target, minZ) : Math.min(target, minZ);
+                }
+            }
+            const v = 4.6 * (state.rain ? 0.85 : 1);
+            const nz = cc.z + (cc.dir > 0 ? -v : v) * dt;
+            if (target === null || (cc.dir > 0 ? nz >= target : nz <= target)) cc.z = nz;
             if (cc.z < -(ROAD_LEN + 8)) cc.z = ROAD_LEN + 8;
             if (cc.z > ROAD_LEN + 8) cc.z = -(ROAD_LEN + 8);
             cc.mesh.position.z = cc.z;
@@ -1056,7 +1089,7 @@ export function initTrafficSim(containerId, data) {
             const bikeGate = GATE - 1.4;
             for (const b of bikes) {
                 const gateX = b.dir > 0 ? -bikeGate : bikeGate;
-                const waiting = !mainGo && (b.dir > 0 ? b.x < gateX : b.x > gateX);
+                const waiting = mainHalt && (b.dir > 0 ? b.x < gateX : b.x > gateX);
                 const v = waiting ? 0 : 3.1 * (state.rain ? 0.8 : 1);
                 b.x += b.dir * v * dt;
                 b.mesh.position.x = b.x;
@@ -1087,15 +1120,21 @@ export function initTrafficSim(containerId, data) {
                 m.position.y = Math.abs(Math.sin(m.position.x * 2.2)) * 0.03;
                 m.rotation.y = p.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
             } else {
-                const atCurb = p.dir > 0 ? m.position.z < -ROAD_HALF - 0.6 : m.position.z > ROAD_HALF + 0.6;
-                if (walkGreen || !atCurb) {
+                // shuttle crossing: wait at the curb for the walk green, cross
+                // the boulevard, then turn around at the far curb and wait for
+                // the next green again. (The old wrap condition could never
+                // fire for one direction and teleported crossers mid-junction.)
+                const EDGE = ROAD_HALF + 2.4;
+                if (p.phase === 'cross') {
                     m.position.z -= p.dir * p.speed * dt * (state.rain ? 0.8 : 1);
                     m.position.y = Math.abs(Math.sin((m.position.z + p.t) * 3.1)) * 0.03;
+                    if (p.dir > 0 && m.position.z <= -EDGE) { p.dir = -1; p.phase = 'wait'; }
+                    else if (p.dir < 0 && m.position.z >= EDGE) { p.dir = 1; p.phase = 'wait'; }
+                } else if (walkGreen) {
+                    p.phase = 'cross';
                 } else {
                     m.position.y = 0; // waiting politely at the light
                 }
-                if (p.dir > 0 && m.position.z > ROAD_HALF + 2.4) { m.position.z = -(ROAD_HALF + 2.4); }
-                if (p.dir < 0 && m.position.z < -(ROAD_HALF + 2.4)) { m.position.z = ROAD_HALF + 2.4; }
                 m.rotation.y = p.dir > 0 ? -Math.PI / 2 : Math.PI / 2;
             }
         }
@@ -1249,9 +1288,20 @@ export function initTrafficSim(containerId, data) {
             if (reducedMotion) { frameStep(0.016, performance.now()); renderer.render(scene, camera); }
         },
         getState() { return { night: state.night, rain: state.rain, mode: state.mode }; },
+        // tiny acceptance probe (console / CDP): full traffic state snapshot
+        debugSnapshot() {
+            return {
+                cyc: +((performance.now() / 1000) % 16).toFixed(2),
+                cars: cars.map(c => ({ x: +c.x.toFixed(1), d: c.dir, l: c.lane, cm: !!c.committed })),
+                cross: crossCars.map(cc => ({ z: +cc.z.toFixed(1), d: cc.dir })),
+                bikes: bikes.map(b => ({ x: +b.x.toFixed(1), d: b.dir })),
+                peds: peds.map(p => ({ x: +p.mesh.position.x.toFixed(1), z: +p.mesh.position.z.toFixed(1), m: p.mode, ph: p.phase || '', d: p.dir })),
+            };
+        },
         dispose,
     };
     instances.set(containerId, api);
+    if (typeof globalThis !== 'undefined') globalThis.__trafficSimDebug = () => api.debugSnapshot();
     return api;
 }
 
