@@ -4,7 +4,10 @@
 @implements IAsyncDisposable
 
 <div class="cdl-t-stage-wrap">
-    <div class="cdl-t-stage" id="@StageId"></div>
+    <div class="cdl-t-stage" id="@StageId">
+        @* corner badge: scene version, bumped with the ?v= cache bust *@
+        <span class="cdl-t-ver" title="traffic3d.js?v=15">Réseau v15</span>
+    </div>
     <div class="cdl-t-tip" id="@TipId"></div>
     @if (ShowLegend)
     {
@@ -36,7 +39,7 @@
         }
         try
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/traffic3d.js?v=13");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/traffic3d.js?v=15");
             await _module.InvokeVoidAsync("initTraffic3d", StageId, await BuildSceneDataAsync(), TipId);
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)
