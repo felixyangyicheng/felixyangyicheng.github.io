@@ -393,13 +393,13 @@ export function initTrafficSim(containerId, data) {
     // stop lines sit BEFORE the zebra crossings (cars halt in front of
     // pedestrians, not at the junction mouth as before)
     const stopMat = new THREE.MeshBasicMaterial({ color: 0xe8ecf2 });
-    for (const [x, z0, z1] of [[-(MEDIAN_GAP + 5.5), -ROAD_HALF + 0.2, -0.5], [MEDIAN_GAP + 5.3, 0.5, ROAD_HALF - 0.2]]) {
+    for (const [x, z0, z1] of [[-(MEDIAN_GAP + 5.5), -ROAD_HALF + 0.2, -0.5], [MEDIAN_GAP + 5.5, 0.5, ROAD_HALF - 0.2]]) {
         const sl = new THREE.Mesh(new THREE.PlaneGeometry(0.35, z1 - z0), stopMat);
         sl.rotation.x = -Math.PI / 2;
         sl.position.set(x, 0.015, (z0 + z1) / 2);
         scene.add(sl);
     }
-    for (const z of [-(MEDIAN_GAP + 5.5), MEDIAN_GAP + 5.3]) {
+    for (const z of [-(MEDIAN_GAP + 5.5), MEDIAN_GAP + 5.5]) {
         const sl = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.35), stopMat);
         sl.rotation.x = -Math.PI / 2;
         sl.position.set(0, 0.015, z);
@@ -940,33 +940,45 @@ export function initTrafficSim(containerId, data) {
         const cyc = (nowMs / 1000) % 16;
         const mainGreen = cyc < 8;
         const mainAmber = cyc >= 8 && cyc < 10;
-        const mainGo = mainGreen || mainAmber;   // amber still clears the box
+        // R412-2: amber means STOP unless a vehicle can no longer halt safely.
+        // Approaching traffic is held at the line from the very first amber
+        // frame; only vehicles that already entered the junction keep their
+        // right of way and clear the box (mainRun below is just the lamp
+        // display state — no red while amber runs).
+        const mainRun = mainGreen || mainAmber;
         // NEVER admit cross traffic while the junction box is not cleared:
         // at heavy congestion main cars still crawl through it after the
         // switch, and side-road cars used to plough into them mid-box
         // (the reported centre-of-intersection collisions/clipping).
-        const boxClear = !cars.some(c => Math.abs(c.x) < MEDIAN_GAP + 1.6);
+        const boxClear = !cars.some(c => Math.abs(c.x) < MEDIAN_GAP + 1.6)
+            // committed cyclists still finishing their crossing must also be
+            // out of the box before the side road gets green
+            && !(state.mode === 'ville' && bikes.some(b => Math.abs(b.x) < MEDIAN_GAP + 1.6));
         // hard cap (never green-blocked forever) but kept TIGHT: a cross car
         // needs ~6 s to clear the boulevard at its crossing speed, so nobody
         // may be admitted after the middle of the phase — late admissions are
         // exactly what used to sit on the carriageway when main green returned
         // and got ploughed into (the reported cross-road clipping).
+        // proper green -> amber -> red sequence on the side road too: the
+        // cross phase shows amber 14-16 and approaching cars must stop on it
+        const crossGreen = cyc >= 10 && cyc < 14 && (boxClear || cyc < 11.5);
         const crossGo = cyc >= 10 && (boxClear || cyc < 11.5);
+        const crossAmber = crossGo && cyc >= 14;
         const walkGreen = crossGo;
         // yield guard: when main green returns, cars still queued at the line
         // wait one extra beat if a late cross car is still on the carriageway
         const crossOnBlvd = crossCars.some(cc => Math.abs(cc.z) < ROAD_HALF + 1.2);
-        const mainHalt = !mainGo || (mainGreen && crossOnBlvd);
+        const mainHalt = !mainGreen || crossOnBlvd;
 
         for (const S of signals) {
             if (S.main) {
                 S.green.material.color.setHex(mainGreen ? 0x35d07f : 0x114411);
                 S.amber.material.color.setHex(mainAmber ? 0xffc94d : 0x554411);
-                S.red.material.color.setHex(!mainGo ? 0xff3b30 : 0x551111);
+                S.red.material.color.setHex(!mainRun ? 0xff3b30 : 0x551111);
             } else {
-                S.green.material.color.setHex(crossGo ? 0x35d07f : 0x114411);
-                S.amber.material.color.setHex(false ? 0xffc94d : 0x554411);
-                S.red.material.color.setHex(!crossGo ? 0xff3b30 : 0x551111);
+                S.green.material.color.setHex(crossGreen ? 0x35d07f : 0x114411);
+                S.amber.material.color.setHex(crossAmber ? 0xffc94d : 0x554411);
+                S.red.material.color.setHex(!(crossGreen || crossAmber) ? 0xff3b30 : 0x551111);
             }
         }
 
@@ -989,17 +1001,30 @@ export function initTrafficSim(containerId, data) {
         for (const c of cars) {
             const wave = jam ? (0.55 + 0.45 * Math.sin((c.x - nowMs / 900) * 0.9)) : 1;
             const kind = c.mesh.userData;
-            const v = BASE_SPEED * cfg.speed * laneSpeedScale() * wave
-                * (kind.moto ? 1.25 : (0.85 + 0.3 * (kind.bus ? 0.8 : 1))) * 0.95;
+            // Code de la route cap: every driver — motorcycles included (same
+            // limits as cars) — stays at or under the limit in force on the
+            // axis (vitesse_maxi from live data, 50 in the city / 90 on the
+            // dual carriageway). The unclamped flow used to run 62-68 km/h in
+            // a 50 zone; the pedagogy radar now almost always shows the green
+            // smiley, which is the point of the whole exercise.
+            const kmh = Math.min(60 * cfg.speed * laneSpeedScale() * wave
+                * (kind.moto ? 1.25 : (0.85 + 0.3 * (kind.bus ? 0.8 : 1))) * 0.95,
+                effLimit());
+            const v = kmh * BASE_SPEED / 60;
+            const prevX = c.x;
             c.x += c.dir * v * dt;
-            c.kmh = Math.abs(v) / BASE_SPEED * 60;
+            c.kmh = kmh;
 
-            // Stop line, held CONTINUOUSLY: the old one-shot clamp only
-            // caught the exact frame a car crossed the line, so the whole
-            // queue crept through the red a few centimetres per frame (cars
-            // "never stopping at red"). A vehicle that has entered the
-            // junction box is committed and always clears it — no
-            // rubber-banding for vehicles released during green.
+            // Stop line: crossing it while the light still allows movement
+            // COMMITS the car — it then clears the junction even if red turns
+            // on behind it (no rubber-banding; drivers must not brake abruptly
+            // mid-approach). Cars still behind the line are held CONTINUOUSLY
+            // from the first amber/red frame — the old one-shot clamp caught
+            // only the crossing frame, so queues crept through the red.
+            if (!mainHalt && state.mode === 'ville') {
+                if (c.dir > 0 && prevX <= -GATE && c.x > -GATE) c.committed = true;
+                else if (c.dir < 0 && prevX >= GATE && c.x < GATE) c.committed = true;
+            }
             if (Math.abs(c.x) <= MEDIAN_GAP) c.committed = true;
             if (c.dir > 0 ? c.x > GATE : c.x < -GATE) c.committed = false; // junction cleared
             if (state.mode === 'ville' && mainHalt && !c.committed) {
@@ -1056,7 +1081,8 @@ export function initTrafficSim(containerId, data) {
             const stopZ = cc.dir > 0 ? GATE + 0.3 : -(GATE + 0.3);
             const onBlvd = Math.abs(cc.z) < ROAD_HALF;
             let target = null;
-            if (!crossGo && !onBlvd) {
+            // stop on red AND on amber (green -> amber -> red sequence)
+            if ((!crossGo || crossAmber) && !onBlvd) {
                 target = stopZ;
                 for (const o of crossCars) {
                     if (o === cc || o.dir !== cc.dir) continue;
@@ -1294,7 +1320,8 @@ export function initTrafficSim(containerId, data) {
         debugSnapshot() {
             return {
                 cyc: +((performance.now() / 1000) % 16).toFixed(2),
-                cars: cars.map(c => ({ x: +c.x.toFixed(1), d: c.dir, l: c.lane, cm: !!c.committed })),
+                lim: effLimit(),
+                cars: cars.map(c => ({ x: +c.x.toFixed(1), d: c.dir, l: c.lane, cm: !!c.committed, k: Math.round(c.kmh) })),
                 cross: crossCars.map(cc => ({ z: +cc.z.toFixed(1), d: cc.dir })),
                 bikes: bikes.map(b => ({ x: +b.x.toFixed(1), d: b.dir })),
                 peds: peds.map(p => ({ x: +p.mesh.position.x.toFixed(1), z: +p.mesh.position.z.toFixed(1), m: p.mode, ph: p.phase || '', d: p.dir })),
