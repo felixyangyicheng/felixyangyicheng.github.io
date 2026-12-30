@@ -758,20 +758,20 @@ export function initTrafficSim(containerId, data) {
         new THREE.MeshBasicMaterial({ map: radarTexture }));
     radarScreen.position.z = 0.075;
     radarPanel.add(radarScreen);
-    // NB the zebra in front of the +X approach spans x 7.9..11.3 across the
-    // carriageway: the sign used to stand at z=-1.6 (middle of the pedestrian
-    // path). It now sits on the sidewalk behind the crossing, still facing the
-    // oncoming +X lanes.
-    radarPanel.position.set(RADAR_X + 0.4, 2.3, -8.7);
-    radarPanel.rotation.y = -Math.PI / 2 - 0.35; // face oncoming +X traffic
+    // NB the zebra on the east side spans x 7.9..11.3 across the carriageway:
+    // the sign used to stand at z=-1.6 (middle of the pedestrian path). It
+    // now sits on the sidewalk beside the eastbound (z>0) lanes it regulates
+    // (right-hand traffic), facing the oncoming +X flow.
+    radarPanel.position.set(RADAR_X + 0.4, 2.3, 8.7);
+    radarPanel.rotation.y = -Math.PI / 2 - 0.35; // faces the +X traffic it regulates
     scene.add(radarPanel);
     const radarPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.7, 10),
         new THREE.MeshStandardMaterial({ color: 0x8a919c }));
-    radarPole.position.set(RADAR_X + 0.4, 0.85, -8.7);
+    radarPole.position.set(RADAR_X + 0.4, 0.85, 8.7);
     scene.add(radarPole);
     const solar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.6),
         new THREE.MeshStandardMaterial({ color: 0x1c2b45, metalness: 0.6, roughness: 0.35 }));
-    solar.position.set(RADAR_X + 0.4, 3.15, -8.7);
+    solar.position.set(RADAR_X + 0.4, 3.15, 8.7);
     solar.rotation.x = -0.5;
     scene.add(solar);
     paintRadar(0);
@@ -802,8 +802,8 @@ export function initTrafficSim(containerId, data) {
         signals.push({ red, amber, green, main });
     }
     const HALF = Math.PI / 2;
-    makeSignal(-(MEDIAN_GAP + 1.1), -(ROAD_HALF + 1.0), -HALF, true); // eastbound approach (z<0 lanes)
-    makeSignal(MEDIAN_GAP + 1.1, ROAD_HALF + 1.0, HALF, true);        // westbound approach (z>0 lanes)
+    makeSignal(-(MEDIAN_GAP + 1.1), ROAD_HALF + 1.0, -HALF, true);  // eastbound approach (z>0 lanes, sign on the driver's right)
+    makeSignal(MEDIAN_GAP + 1.1, -(ROAD_HALF + 1.0), HALF, true);   // westbound approach (z<0 lanes)
     makeSignal(3.4, MEDIAN_GAP + 1.4, 0, false);                      // southbound cross approach
     makeSignal(-3.4, -(MEDIAN_GAP + 1.4), Math.PI, false);             // northbound cross approach
 
@@ -821,7 +821,9 @@ export function initTrafficSim(containerId, data) {
     function spawnCar(lane, forcedX) {
         const lanes = modeLanes();
         const laneZ = lanes[lane % lanes.length];
-        const d = laneZ < 0 ? 1 : -1;   // France drives on the RIGHT: z<0 goes +X
+        const d = laneZ < 0 ? -1 : 1;   // mainland-Europe right-hand traffic: a
+    // driver heading +X keeps to the z>0 half of the boulevard (their right
+    // side — right = forward × up = +z), heading -X keeps to z<0.
         // one rider in five uses the main avenue on two wheels
         const car = (Math.random() < (state.mode === 'rapide' ? 0.18 : 0.22))
             ? makeMotorcycle(state.night) : makeCar(state.night);
@@ -899,7 +901,7 @@ export function initTrafficSim(containerId, data) {
         for (let i = 0; i < 6; i++) {
             const bike = makeBicycle(state.night);
             const side = i % 2 === 0 ? -1 : 1;      // one band per direction
-            const dir = side < 0 ? 1 : -1;          // right-hand traffic
+            const dir = side < 0 ? -1 : 1;          // right-hand traffic (see spawnCar)
             bike.position.z = side * 5.72;
             bike.rotation.y = dir > 0 ? 0 : Math.PI;
             const x = (rngB() * 2 - 1) * (ROAD_LEN - 2);
@@ -975,7 +977,7 @@ export function initTrafficSim(containerId, data) {
         if (cars.length < want && Math.random() < 0.7) {
             const lane = (Math.random() * laneCount) | 0;
             const z = modeLanes()[lane];
-            const dir = z < 0 ? 1 : -1;
+            const dir = z < 0 ? -1 : 1;             // right-hand traffic (see spawnCar)
             const entry = -dir * (ROAD_LEN + 3);
             if (laneFree(lane, entry, dir)) spawnCar(lane, entry);
         }
