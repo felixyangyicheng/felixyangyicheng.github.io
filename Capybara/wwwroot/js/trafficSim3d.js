@@ -619,6 +619,26 @@ export function initTrafficSim(containerId, data) {
             strip.rotation.x = -Math.PI / 2;
             strip.position.set(0, 0.006, z);
             hwGroup.add(strip);
+            // road markings (Code de la route / signalisation routière): a
+            // 12 m wide carriageway with NO markings read as a parking lot.
+            // Each side gets continuous edge lines (inner + outer), a
+            // continuous BAU line delimiting the 2.7 m emergency shoulder,
+            // and a dashed divider for the two running lanes (2×2 voie
+            // express, which is what the 77-90 km/h axes really are).
+            const hwLine = new THREE.MeshBasicMaterial({ color: 0xe8ecf2 });
+            const sgn = z < 0 ? -1 : 1;
+            for (const zc of [0.38, 3.16, 4.02]) {   // continuous: median edge, BAU, outer edge
+                const ln = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_LEN * 2, 0.1), hwLine);
+                ln.rotation.x = -Math.PI / 2;
+                ln.position.set(0, 0.008, sgn * zc);
+                hwGroup.add(ln);
+            }
+            for (let x = -33; x < 33; x += 6.6) {    // dashes: 3 m mark + ~3 m gap (scaled)
+                const d = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 0.1), hwLine);
+                d.rotation.x = -Math.PI / 2;
+                d.position.set(x + 1.5, 0.008, sgn * 1.77);
+                hwGroup.add(d);
+            }
             // outer guardrail
             const rail = new THREE.Mesh(new THREE.BoxGeometry(ROAD_LEN * 2, 0.34, 0.1), lampPoleMat);
             rail.position.set(0, 0.45, z + (z < 0 ? -2.1 : 2.1));
@@ -647,7 +667,11 @@ export function initTrafficSim(containerId, data) {
         }
         const t90 = new THREE.CanvasTexture(c90);
         t90.colorSpace = THREE.SRGBColorSpace;
-        for (const [x, z, yaw] of [[16, -4.9, 0], [-16, 4.9, Math.PI]]) {
+        // B13 "90" signs MUST face the oncoming flow on its right shoulder
+        // (eastbound z>0 runs +X: sign upstream at x<0 facing -X; westbound
+        // mirrored). The previous placement faced along ±Z — drivers saw the
+        // blank edge of the sign as they passed it.
+        for (const [x, z, yaw] of [[-20, 4.9, -Math.PI / 2], [20, -4.9, Math.PI / 2]]) {
             const face = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1),
                 new THREE.MeshBasicMaterial({ map: t90, side: THREE.DoubleSide }));
             face.position.set(x, 1.9, z); face.rotation.y = yaw;
@@ -812,11 +836,24 @@ export function initTrafficSim(containerId, data) {
     scene.add(roadGroup);
     const cars = [];   // {mesh, lane, dir, x, speedUnits, kmh, passed}
 
-    // lane tables per mode: city = 4 lanes around the median; rapide = one
-    // lane per direction on the separated carriageways (z = ∓2.2)
-    function modeLanes() { return state.mode === 'rapide' ? [-2.2, 2.2] : LANE_OFFSETS; }
+    // lane tables per mode: city = 4 lanes around the median; rapide = 2×2
+    // voie express (matching the real 77-90 km/h axes), 2 lanes per direction
+    // with a BAU shoulder outside the |z|=3.16 continuous line
+    function modeLanes() { return state.mode === 'rapide' ? [-2.5, -1.1, 1.1, 2.5] : LANE_OFFSETS; }
     function laneSpeedScale() { return state.mode === 'rapide' ? 1.55 : 1; }
     function effLimit() { return state.mode === 'rapide' ? 90 : signData.limit; }
+
+    // voie express lane choice: the RIGHT lanes are the normal ones (R412-6
+    // keep-right; the inner lane is for overtaking only), so spawns favour
+    // the outer lane. The city crossroads keeps its uniform random choice.
+    function pickLaneIdx() {
+        const lanes = modeLanes();
+        if (state.mode !== 'rapide') return (Math.random() * lanes.length) | 0;
+        const inner = [], outer = [];
+        lanes.forEach((z, i) => (Math.abs(z) < 1.7 ? inner : outer).push(i));
+        const pool = Math.random() < 0.72 ? outer : inner;
+        return pool[(Math.random() * pool.length) | 0];
+    }
 
     function spawnCar(lane, forcedX) {
         const lanes = modeLanes();
@@ -827,12 +864,16 @@ export function initTrafficSim(containerId, data) {
         // one rider in five uses the main avenue on two wheels
         const car = (Math.random() < (state.mode === 'rapide' ? 0.18 : 0.22))
             ? makeMotorcycle(state.night) : makeCar(state.night);
+        // speed diversity on the expressway: a share of right-lane drivers
+        // cruise under the limit while the overtaking lane runs fast — with
+        // one uniform speed nobody ever overtakes and the scene looked frozen
+        const kf = (state.mode === 'rapide' && Math.abs(laneZ) >= 1.7 && Math.random() < 0.25) ? 0.78 : 1;
         car.position.z = laneZ;
         car.rotation.y = d > 0 ? 0 : Math.PI;
         const x = forcedX !== undefined ? forcedX : -d * (ROAD_LEN + Math.random() * 10);
         car.position.x = x;
         roadGroup.add(car);
-        cars.push({ mesh: car, lane, dir: d, x, kmh: 0, passed: false });
+        cars.push({ mesh: car, lane, dir: d, x, kmh: 0, passed: false, kf });
         return cars[cars.length - 1];
     }
 
@@ -871,9 +912,9 @@ export function initTrafficSim(containerId, data) {
         for (const c of cars) roadGroup.remove(c.mesh);
         cars.length = 0;
         const lanes = modeLanes();
-        const n = Math.round(laneTarget().cars * (rapide ? 0.7 : 1));
+        const n = Math.round(laneTarget().cars * (rapide ? 0.9 : 1));
         for (let i = 0; i < n; i++) {
-            const c = spawnCar(i % lanes.length, (Math.random() * 2 - 1) * ROAD_LEN);
+            const c = spawnCar(rapide ? pickLaneIdx() : i % lanes.length, (Math.random() * 2 - 1) * ROAD_LEN);
             if (c.dir > 0 && c.x > RADAR_X) c.passed = true;
         }
         // hide the junction gate markings implicitly via cityGroup; radar stays
@@ -985,9 +1026,9 @@ export function initTrafficSim(containerId, data) {
         const cfg = laneTarget();
         // maintain density: spawn at the far end only into a free slot
         const laneCount = modeLanes().length;
-        const want = Math.round(cfg.cars * (state.mode === 'rapide' ? 0.7 : 1));
+        const want = Math.round(cfg.cars * (state.mode === 'rapide' ? 0.9 : 1));
         if (cars.length < want && Math.random() < 0.7) {
-            const lane = (Math.random() * laneCount) | 0;
+            const lane = pickLaneIdx();
             const z = modeLanes()[lane];
             const dir = z < 0 ? -1 : 1;             // right-hand traffic (see spawnCar)
             const entry = -dir * (ROAD_LEN + 3);
@@ -1008,7 +1049,7 @@ export function initTrafficSim(containerId, data) {
             // a 50 zone; the pedagogy radar now almost always shows the green
             // smiley, which is the point of the whole exercise.
             const kmh = Math.min(60 * cfg.speed * laneSpeedScale() * wave
-                * (kind.moto ? 1.25 : (0.85 + 0.3 * (kind.bus ? 0.8 : 1))) * 0.95,
+                * (kind.moto ? 1.25 : (0.85 + 0.3 * (kind.bus ? 0.8 : 1))) * 0.95 * (c.kf ?? 1),
                 effLimit());
             const v = kmh * BASE_SPEED / 60;
             const prevX = c.x;
@@ -1063,7 +1104,11 @@ export function initTrafficSim(containerId, data) {
             for (let i = 1; i < list.length; i++) {
                 const leader = list[i - 1];
                 const follower = list[i];
-                const minGap = 1.15 + (leader.mesh.userData.L + follower.mesh.userData.L) / 2;
+                // R412-1: safety distance grows with speed (the 2-second rule
+                // compressed to scene scale: ~2.6 u extra at 90 km/h, ~1.4 at
+                // 50) — a constant gap let cars tailgate at highway speed
+                const minGap = 1.15 + (leader.mesh.userData.L + follower.mesh.userData.L) / 2
+                    + (Math.max(0, leader.kmh || 0) / 90) * 2.6;
                 if ((leader.x - follower.x) * dir < minGap) {
                     follower.x = leader.x - dir * minGap;
                     follower.mesh.position.x = follower.x;
