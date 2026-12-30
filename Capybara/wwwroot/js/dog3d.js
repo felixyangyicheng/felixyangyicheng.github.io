@@ -1,11 +1,13 @@
-// Low-poly dog + rotating breed-card showcase for the home page.
-// Ties into the dog-breed quiz (/guessbreed): the cards cycle through REAL
-// breeds taken from races_chien.json (the same data file the game uses), and
-// the dog gets excited on every card flip (faster tail wag + small hop). The
-// caption + thumbnail under the stage stay in sync.
+// Home page low-poly dog that MORPHS through six real breeds on a loop.
+// On every card flip the dog's proportions, ears, tail, coat colours AND the
+// signboard's breed name all crossfade to the next breed — the 3D model
+// itself becomes the breed printed on the card.
+//
+// The six breeds, their names and their real photos mirror races_chien.json,
+// the exact dataset the /guessbreed quiz plays with.
 //
 // - three.js is self-hosted (js/vendor/three.module.min.js), loaded on demand.
-// - Honours prefers-reduced-motion: single static card, no motion.
+// - Honours prefers-reduced-motion: single static frame of breed 1.
 // - Self-cleans when Blazor removes the canvas (navigation).
 
 import * as THREE from './vendor/three.module.min.js';
@@ -14,10 +16,86 @@ const instances = new Map();
 
 const CARD_W = 256, CARD_H = 340;
 
+// Breed = signboard name + real photo + full parametric description.
+// len/hi/wid: body box; leg: leg length; head/snout: skull + muzzle;
+// floppy 0..1: erect -> pendulous ears; tailUp: +raised / -drooping;
+// saddle: dark blanket patch on the back; tuft: poodle pom-poms.
+const PRESETS = [
+    {
+        name: 'Beagle',
+        thumb: 'https://www.purina.fr/sites/default/files/styles/nppe_breed_selector_500/public/2021-02/BREED%20Hero_0009_beagle_0.jpg?itok=A9ABvwqS',
+        fur: 0xf2efe6, dark: 0x8a5a33, collar: 0xe63946,
+        len: 1.02, hi: 0.60, wid: 0.50, leg: 0.46, legThk: 0.20,
+        head: 0.52, snout: 0.34, snoutH: 0.18, neck: 0.05,
+        floppy: 1, earLen: 0.44,
+        tailLen: 0.40, tailThk: 0.11, tailUp: 1.0,
+        saddle: 0.5, tuft: 0,
+    },
+    {
+        name: 'Teckel à poil long',
+        thumb: 'https://www.purina.fr/sites/default/files/styles/nppe_breed_selector_500/public/2021-02/BREED%20Hero_0038_dachshund_long_standard.jpg?itok=D-Eiw12p',
+        fur: 0xa85c28, dark: 0x7a3d16, collar: 0x2a9d8f,
+        len: 1.72, hi: 0.48, wid: 0.42, leg: 0.26, legThk: 0.15,
+        head: 0.42, snout: 0.30, snoutH: 0.15, neck: 0.05,
+        floppy: 1, earLen: 0.42,
+        tailLen: 0.52, tailThk: 0.10, tailUp: 0.15,
+        saddle: 0, tuft: 0,
+    },
+    {
+        name: 'Berger allemand',
+        thumb: 'https://www.purina.fr/sites/default/files/styles/nppe_breed_selector_500/public/2021-02/BREED%20Hero_0053_german_shepherd.jpg?itok=3Zyuyp5b',
+        fur: 0xc89a5b, dark: 0x2b2b2b, collar: 0xe63946,
+        len: 1.18, hi: 0.72, wid: 0.50, leg: 0.62, legThk: 0.19,
+        head: 0.52, snout: 0.42, snoutH: 0.20, neck: 0.08,
+        floppy: 0, earLen: 0.34,
+        tailLen: 0.55, tailThk: 0.12, tailUp: -0.45,
+        saddle: 1, tuft: 0,
+    },
+    {
+        name: 'Bouledogue français',
+        thumb: 'https://www.purina.fr/sites/default/files/styles/nppe_breed_selector_500/public/2021-02/BREED%20Hero_0051_french_bulldog.jpg?itok=FC_LO6Tx',
+        fur: 0xe8d7ba, dark: 0x2a2a2a, collar: 0x8e0e1c,
+        len: 0.80, hi: 0.58, wid: 0.62, leg: 0.28, legThk: 0.24,
+        head: 0.60, snout: 0.08, snoutH: 0.20, neck: 0.14,
+        floppy: 0, earLen: 0.30,
+        tailLen: 0.07, tailThk: 0.10, tailUp: 0.5,
+        saddle: 0.3, tuft: 0,
+    },
+    {
+        name: 'Caniche Standard',
+        thumb: 'https://www.purina.fr/sites/default/files/styles/nppe_breed_selector_500/public/2021-02/BREED%20Hero_0097_poodle_standard.jpg?itok=7Chknwde',
+        fur: 0xdad6de, dark: 0xc4bccb, collar: 0x33a0c4,
+        len: 0.92, hi: 0.62, wid: 0.42, leg: 0.70, legThk: 0.13,
+        head: 0.44, snout: 0.34, snoutH: 0.12, neck: 0.16,
+        floppy: 1, earLen: 0.50,
+        tailLen: 0.22, tailThk: 0.08, tailUp: 1.2,
+        saddle: 0, tuft: 1,
+    },
+    {
+        name: 'Dobermann',
+        thumb: 'https://www.purina.fr/sites/default/files/styles/nppe_breed_selector_500/public/2021-02/BREED%20Hero_0046_doberman.jpg?itok=iJFRft5z',
+        fur: 0x8a5a2b, dark: 0x1f1d1b, collar: 0xe63946,
+        len: 1.10, hi: 0.70, wid: 0.44, leg: 0.66, legThk: 0.16,
+        head: 0.48, snout: 0.32, snoutH: 0.16, neck: 0.10,
+        floppy: 0.2, earLen: 0.34,
+        tailLen: 0.10, tailThk: 0.09, tailUp: 1.0,
+        saddle: 1, tuft: 0,
+    },
+];
+
+const SPEC_KEYS = ['len', 'hi', 'wid', 'leg', 'legThk', 'head', 'snout', 'snoutH',
+    'neck', 'floppy', 'earLen', 'tailLen', 'tailThk', 'tailUp', 'saddle', 'tuft'];
+
+function specOf(p) {
+    const s = {};
+    for (const k of SPEC_KEYS) s[k] = p[k];
+    return s;
+}
+
+// ---- card canvas painting (unchanged look) --------------------------------
 function drawCard(ctx, name, index, total) {
     ctx.clearRect(0, 0, CARD_W, CARD_H);
 
-    // Card background: soft paper with rounded corners.
     ctx.fillStyle = '#f7fafd';
     roundRect(ctx, 8, 8, CARD_W - 16, CARD_H - 16, 22);
     ctx.fill();
@@ -26,7 +104,6 @@ function drawCard(ctx, name, index, total) {
     roundRect(ctx, 8, 8, CARD_W - 16, CARD_H - 16, 22);
     ctx.stroke();
 
-    // Paw glyph.
     ctx.fillStyle = '#12467e';
     const px = CARD_W / 2, py = 86;
     ellipse(ctx, px, py + 26, 34, 28);
@@ -35,7 +112,6 @@ function drawCard(ctx, name, index, total) {
     ellipse(ctx, px + 12, py - 24, 12, 15);
     ellipse(ctx, px + 34, py - 12, 12, 15);
 
-    // Breed name, wrapped.
     ctx.fillStyle = '#22314a';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -49,7 +125,6 @@ function drawCard(ctx, name, index, total) {
     let y = 158;
     for (const l of lines) { ctx.fillText(l, CARD_W / 2, y); y += size + 8; }
 
-    // Counter chip.
     ctx.fillStyle = '#e63946';
     roundRect(ctx, CARD_W / 2 - 44, CARD_H - 66, 88, 34, 17);
     ctx.fill();
@@ -92,9 +167,10 @@ function wrap(ctx, text, maxW) {
     return lines;
 }
 
+// ---------------------------------------------------------------------------
 export function initDog3d(containerId, options) {
     if (instances.has(containerId)) return instances.get(containerId);
-    const opts = Object.assign({ breeds: [], thumbs: [] }, options || {});
+    void options; // presets are self-contained: name + photo + shape together
 
     const container = document.getElementById(containerId);
     if (!container) return null;
@@ -105,11 +181,12 @@ export function initDog3d(containerId, options) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.appendChild(renderer.domElement);
     renderer.domElement.setAttribute('role', 'img');
-    renderer.domElement.setAttribute('aria-label', 'Chien 3D pr\u00e9sentant les races du quiz');
+    renderer.domElement.setAttribute('aria-label',
+        'Chien 3D morphant en boucle \u00e0 travers six races de chiens pr\u00e9sent\u00e9es dans le quiz');
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-    camera.position.set(4.4, 2.7, 5.6);
+    camera.position.set(4.6, 2.7, 5.7);
     camera.lookAt(0.6, 0.8, 0);
 
     scene.add(new THREE.HemisphereLight(0xbfd7f0, 0x8f7a5a, 1.1));
@@ -120,120 +197,210 @@ export function initDog3d(containerId, options) {
     rim.position.set(-5, 3, -4);
     scene.add(rim);
 
-    const mat = (hex) => new THREE.MeshStandardMaterial({ color: hex, flatShading: true, roughness: 0.62, metalness: 0.05 });
-    const FUR = 0xd9b38c, FUR_DARK = 0x8c5a3c, BLACK = 0x2a2a2a, CORAL = 0xe63946;
+    // shared materials, recoloured by the live morph
+    const std = (hex) => new THREE.MeshStandardMaterial({ color: hex, flatShading: true, roughness: 0.62, metalness: 0.05 });
+    const furMat = std(PRESETS[0].fur);
+    const darkMat = std(PRESETS[0].dark);
+    const collarMat = std(PRESETS[0].collar);
+    const noseMat = std(0x2a2a2a);
+
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    const ball = new THREE.SphereGeometry(0.5, 12, 10);
 
     const dog = new THREE.Group();
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.78, 0.72), mat(FUR));
-    body.position.set(-0.15, 0.78, 0);
+    const body = new THREE.Mesh(box, furMat);
     dog.add(body);
-
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.66, 0.66), mat(FUR));
-    chest.position.set(0.45, 0.86, 0);
+    const chest = new THREE.Mesh(box, furMat);
     dog.add(chest);
+    const saddle = new THREE.Mesh(box, darkMat);
+    dog.add(saddle);
 
-    const head = new THREE.Group();
-    head.position.set(0.72, 1.36, 0);
-    const skull = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.5, 0.52), mat(FUR));
-    head.add(skull);
-    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.3), mat(FUR));
-    snout.position.set(0.34, -0.08, 0);
-    head.add(snout);
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), mat(BLACK));
-    nose.position.set(0.5, -0.02, 0);
-    head.add(nose);
-    [-1, 1].forEach(side => {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), mat(BLACK));
-        eye.position.set(0.26, 0.1, 0.17 * side);
-        head.add(eye);
-        const ear = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, 0.08), mat(FUR_DARK));
-        ear.position.set(-0.08, 0.36, 0.2 * side);
-        ear.rotation.x = 0.34 * side;
-        head.add(ear);
+    const headG = new THREE.Group();
+    const skull = new THREE.Mesh(box, furMat);
+    headG.add(skull);
+    const snout = new THREE.Mesh(box, furMat);
+    headG.add(snout);
+    const nose = new THREE.Mesh(ball, noseMat);
+    headG.add(nose);
+    const eyes = [];
+    const ears = [];
+    [-1, 1].forEach((side) => {
+        const eye = new THREE.Mesh(ball, noseMat);
+        eye.userData.side = side;
+        eyes.push(eye);
+        headG.add(eye);
+        const ear = new THREE.Mesh(box, darkMat);
+        ear.userData.side = side;
+        ears.push(ear);
+        headG.add(ear);
     });
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.045, 10, 24), mat(CORAL));
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.045, 10, 24), collarMat);
     collar.rotation.y = Math.PI / 2;
-    collar.position.set(0.18, -0.34, 0);
-    head.add(collar);
-    dog.add(head);
+    headG.add(collar);
+    const skullTuft = new THREE.Mesh(ball, furMat);
+    headG.add(skullTuft);
+    dog.add(headG);
 
     const legs = [];
-    [[-0.6, 0.24], [-0.6, -0.24], [0.42, 0.24], [0.42, -0.24]].forEach(([x, z]) => {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.62, 0.2), mat(FUR));
-        leg.position.set(x, 0.32, z);
+    const legTufts = [];
+    const LEG_SIGN = [[1, 1], [1, -1], [-1, 1], [-1, -1]]; // [front?, side]
+    for (const [fx, sz] of LEG_SIGN) {
+        const leg = new THREE.Mesh(box, furMat);
+        leg.userData.fx = fx; leg.userData.sz = sz;
         legs.push(leg);
         dog.add(leg);
-    });
+        const tuft = new THREE.Mesh(ball, furMat);
+        tuft.userData.fx = fx; tuft.userData.sz = sz;
+        legTufts.push(tuft);
+        dog.add(tuft);
+    }
 
     const tailPivot = new THREE.Group();
-    tailPivot.position.set(-0.76, 1.06, 0);
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.13, 0.13), mat(FUR_DARK));
-    tail.position.set(-0.22, 0.06, 0);
-    tail.rotation.z = 0.55;
+    const tail = new THREE.Mesh(box, darkMat);
     tailPivot.add(tail);
+    const tailTuft = new THREE.Mesh(ball, furMat);
+    tailPivot.add(tailTuft);
     dog.add(tailPivot);
 
     scene.add(dog);
 
     const shadow = new THREE.Mesh(
-        new THREE.CircleGeometry(1.15, 40),
+        new THREE.CircleGeometry(1, 40),
         new THREE.MeshBasicMaterial({ color: 0x12243a, transparent: true, opacity: 0.16 }));
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.002;
     scene.add(shadow);
 
-    // ---- breed card on a stand, next to the dog's nose ----
-    const breeds = opts.breeds.length ? opts.breeds : [];
-    let card = null, cardCtx = null, cardTexture = null;
+    // ---- live morph state: current spec chases the current breed ----------
+    const cur = specOf(PRESETS[0]);
+    const curFur = new THREE.Color(PRESETS[0].fur);
+    const curDark = new THREE.Color(PRESETS[0].dark);
+    const curCollar = new THREE.Color(PRESETS[0].collar);
     let cardIndex = 0;
-    const cardGroup = new THREE.Group();
-    if (breeds.length) {
-        const canvas = document.createElement('canvas');
-        canvas.width = CARD_W; canvas.height = CARD_H;
-        cardCtx = canvas.getContext('2d');
-        cardTexture = new THREE.CanvasTexture(canvas);
-        cardTexture.colorSpace = THREE.SRGBColorSpace;
-        card = new THREE.Mesh(
-            new THREE.PlaneGeometry(0.9, 1.2),
-            new THREE.MeshStandardMaterial({ map: cardTexture, side: THREE.DoubleSide, roughness: 0.5 }));
-        card.position.set(0, 0.6, 0);
-        cardGroup.add(card);
-        const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 12), mat(0x5b6b85));
-        stand.position.set(0, 0.3, 0);
-        cardGroup.add(stand);
-        const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.06, 20), mat(0x122a46));
-        foot.position.set(0, 0.03, 0);
-        cardGroup.add(foot);
-        cardGroup.position.set(1.55, 0, -1.15);
-        cardGroup.rotation.y = -0.55;
-        scene.add(cardGroup);
 
-        drawCard(cardCtx, breeds[0], 0, breeds.length);
-        cardTexture.needsUpdate = true;
+    function applySpec(s) {
+        body.scale.set(s.len, s.hi, s.wid);
+        body.position.set(0, s.leg + s.hi * 0.5, 0);
+        chest.scale.set(s.hi * 0.5, s.hi * 0.82, s.wid * 0.9);
+        chest.position.set(s.len * 0.44, s.leg + s.hi * 0.45, 0);
+
+        saddle.scale.set(s.len * 0.62, Math.max(0.004, s.hi * 0.18 * s.saddle), s.wid * 1.05);
+        saddle.position.set(-s.len * 0.06, s.leg + s.hi + s.hi * 0.09 * s.saddle - 0.006, 0);
+
+        headG.position.set(s.len * 0.5 + s.head * 0.18, s.leg + s.hi + s.neck, 0);
+        skull.scale.set(s.head, s.head * 0.92, s.head * 0.94);
+        snout.scale.set(s.snout, s.snoutH, s.head * 0.56);
+        snout.position.set(s.head * 0.5 + s.snout * 0.45, -s.head * 0.16, 0);
+        nose.scale.setScalar(0.10 + s.head * 0.06);
+        nose.position.set(s.head * 0.5 + s.snout * 0.95, -s.head * 0.10, 0);
+
+        const es = s.head * 0.15;
+        for (let i = 0; i < 2; i++) {
+            const side = eyes[i].userData.side;
+            eyes[i].scale.setScalar(es);
+            eyes[i].position.set(s.head * 0.40, s.head * 0.10, s.head * 0.30 * side);
+            const ear = ears[i];
+            ear.scale.set(s.head * 0.30, s.earLen, s.head * 0.11);
+            ear.position.set(-s.head * 0.02, s.head * 0.30, s.head * 0.40 * side);
+            ear.rotation.x = side * (0.18 + s.floppy * 1.12);
+            ear.rotation.z = -side * (0.12 + s.floppy * 0.22);
+        }
+        const cr = (s.head * 0.42 + s.neck * 0.2) / 0.27;
+        collar.scale.setScalar(Math.max(0.05, cr));
+        collar.position.set(s.head * 0.28, -s.head * 0.55 - s.neck * 0.5, 0);
+
+        const ts = 0.001 + s.tuft * 0.44;
+        skullTuft.scale.setScalar(ts);
+        skullTuft.position.set(0, s.head * 0.55, 0);
+
+        for (let i = 0; i < 4; i++) {
+            const fx = legs[i].userData.fx, sz = legs[i].userData.sz;
+            const ax = fx > 0 ? s.len * 0.36 : -s.len * 0.42;
+            const az = sz * s.wid * 0.30;
+            legs[i].scale.set(s.legThk, s.leg, s.legThk);
+            legs[i].position.set(ax, s.leg * 0.5, az);
+            legTufts[i].scale.setScalar(0.001 + s.tuft * 0.20);
+            legTufts[i].position.set(ax, s.leg * 0.62, az);
+        }
+
+        tailPivot.position.set(-s.len * 0.5, s.leg + s.hi * 0.86, 0);
+        tail.scale.set(s.tailLen, s.tailThk, s.tailThk);
+        tail.position.set(-s.tailLen * 0.5, 0, 0);
+        tail.rotation.z = -s.tailUp;
+        tailTuft.scale.setScalar(0.001 + s.tuft * 0.16);
+        tailTuft.position.set(-s.tailLen * 1.05, 0, 0);
+
+        shadow.scale.set(s.len * 0.85 + 0.35, s.wid * 0.9 + 0.5, 1);
+
+        furMat.color.copy(curFur);
+        darkMat.color.copy(curDark);
+        collarMat.color.copy(curCollar);
     }
 
+    function chaseTarget(dt) {
+        const p = PRESETS[cardIndex];
+        const a = 1 - Math.exp(-6 * dt);   // smooth ~0.5 s settle
+        for (const k of SPEC_KEYS) cur[k] += (p[k] - cur[k]) * a;
+        curFur.lerp(_colFur(cardIndex), a);
+        curDark.lerp(_colDark(cardIndex), a);
+        curCollar.lerp(_colCollar(cardIndex), a);
+    }
+
+    // cached Color objects per preset
+    const _fur = PRESETS.map(p => new THREE.Color(p.fur));
+    const _drk = PRESETS.map(p => new THREE.Color(p.dark));
+    const _cll = PRESETS.map(p => new THREE.Color(p.collar));
+    function _colFur(i) { return _fur[i]; }
+    function _colDark(i) { return _drk[i]; }
+    function _colCollar(i) { return _cll[i]; }
+
+    // ---- breed card on a stand, next to the dog ----------------------------
+    let card = null, cardCtx = null, cardTexture = null;
+    const cardGroup = new THREE.Group();
+    const canvas = document.createElement('canvas');
+    canvas.width = CARD_W; canvas.height = CARD_H;
+    cardCtx = canvas.getContext('2d');
+    cardTexture = new THREE.CanvasTexture(canvas);
+    cardTexture.colorSpace = THREE.SRGBColorSpace;
+    card = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.9, 1.2),
+        new THREE.MeshStandardMaterial({ map: cardTexture, side: THREE.DoubleSide, roughness: 0.5 }));
+    card.position.set(0, 0.6, 0);
+    cardGroup.add(card);
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 12), new THREE.MeshStandardMaterial({ color: 0x5b6b85, flatShading: true }));
+    stand.position.set(0, 0.3, 0);
+    cardGroup.add(stand);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.06, 20), new THREE.MeshStandardMaterial({ color: 0x122a46, flatShading: true }));
+    foot.position.set(0, 0.03, 0);
+    cardGroup.add(foot);
+    cardGroup.position.set(1.55, 0, -1.15);
+    cardGroup.rotation.y = -0.55;
+    scene.add(cardGroup);
+
     function paintCard(i) {
-        if (!cardCtx) return;
-        drawCard(cardCtx, breeds[i], i, breeds.length);
+        drawCard(cardCtx, PRESETS[i].name, i, PRESETS.length);
         cardTexture.needsUpdate = true;
     }
 
     function updateCaption(i) {
         const cap = document.getElementById('cdl-dog-caption');
-        if (cap && breeds[i]) cap.textContent = breeds[i];
+        if (cap) cap.textContent = PRESETS[i].name;
         const thumb = document.getElementById('cdl-dog-thumb');
-        if (thumb && opts.thumbs[i]) thumb.src = opts.thumbs[i];
+        if (thumb && PRESETS[i].thumb) thumb.src = PRESETS[i].thumb;
     }
-    updateCaption(0);
 
-    // Flip state machine: phase 'idle' | 'flip' (progress 0..1).
+    paintCard(0);
+    updateCaption(0);
+    applySpec(cur);
+
+    // ---- flip state machine -------------------------------------------------
     let flipPhase = 'idle', flipT = 0, pendingIndex = 0;
-    let excitement = 0;   // 0..1, decays; boosts tail speed and hop
+    let excitement = 0;
 
     function nextBreed() {
-        if (!card || breeds.length < 2 || flipPhase !== 'idle') return;
-        pendingIndex = (cardIndex + 1) % breeds.length;
+        if (PRESETS.length < 2 || flipPhase !== 'idle') return;
+        pendingIndex = (cardIndex + 1) % PRESETS.length;
         flipPhase = 'flip';
         flipT = 0;
     }
@@ -265,42 +432,45 @@ export function initDog3d(containerId, options) {
     let rafId = 0;
     let switchTimer = 0;
 
+    function easeInOut(p) { return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; }
+
     function frame() {
         const dt = clock.getDelta();
         const t = clock.getElapsedTime();
 
-        // Card auto-flip every ~4 s + flip animation (mid-flip texture swap).
-        if (card) {
-            switchTimer += dt;
-            if (switchTimer > 4 && flipPhase === 'idle') { switchTimer = 0; nextBreed(); }
-            if (flipPhase === 'flip') {
-                flipT += dt / 0.7;
-                const p = Math.min(flipT, 1);
-                cardGroup.rotation.y = -0.55 + Math.PI * easeInOut(p);
-                if (p >= 0.5 && pendingIndex !== cardIndex) {
-                    cardIndex = pendingIndex;
-                    paintCard(cardIndex);
-                    updateCaption(cardIndex);
-                    excitement = 1;
-                    // Snap back to the same facing modulo 2PI to keep looping clean.
-                }
-                if (p >= 1) { flipPhase = 'idle'; cardGroup.rotation.y = -0.55 + Math.PI; }
-            } else {
-                cardGroup.rotation.y = -0.55 + Math.PI;
+        // Auto-flip every ~4 s; mid-flip the card swaps and the dog starts
+        // morphing to the new breed (chaseTarget follows cardIndex).
+        switchTimer += dt;
+        if (switchTimer > 4 && flipPhase === 'idle') { switchTimer = 0; nextBreed(); }
+        if (flipPhase === 'flip') {
+            flipT += dt / 0.7;
+            const p = Math.min(flipT, 1);
+            // full 2PI turn per flip: the face shown at rest is ALWAYS the
+            // printed one (the old half-turn left the mirrored back facing
+            // the camera); the texture swaps mid-flip when edge-on
+            cardGroup.rotation.y = -0.55 + 2 * Math.PI * easeInOut(p);
+            if (p >= 0.5 && pendingIndex !== cardIndex) {
+                cardIndex = pendingIndex;
+                paintCard(cardIndex);
+                updateCaption(cardIndex);
+                excitement = 1;
             }
+            if (p >= 1) flipPhase = 'idle';
         }
+
+        chaseTarget(dt);
+        applySpec(cur);
 
         excitement = Math.max(0, excitement - dt * 0.8);
         const wag = 9 + excitement * 9;
         tailPivot.rotation.y = Math.sin(t * wag) * (0.5 + excitement * 0.25);
 
         const breathe = Math.sin(t * 2.2) * 0.02;
-        body.scale.set(1, 1 + breathe, 1);
+        body.scale.y *= 1 + breathe;
         const hop = excitement > 0.05 ? Math.abs(Math.sin(t * 9)) * 0.09 * excitement : 0;
         dog.position.y = Math.sin(t * 2.2) * 0.015 + hop;
         dog.rotation.y = Math.sin(t * 0.9) * 0.06;
 
-        // Head: follow the pointer, but snap to the card while flipping.
         if (flipPhase === 'flip' || excitement > 0.2) {
             target.x = 0.06; target.y = 0.62;
             lookTimer = 1.0;
@@ -309,8 +479,8 @@ export function initDog3d(containerId, options) {
         }
         current.x += (target.x - current.x) * 0.06;
         current.y += (target.y - current.y) * 0.06;
-        head.rotation.x = current.x;
-        head.rotation.y = current.y;
+        headG.rotation.x = current.x;
+        headG.rotation.y = current.y;
 
         legs.forEach((leg, i) => {
             const gait = excitement > 0.05 ? 0.14 : 0.04;
@@ -319,8 +489,6 @@ export function initDog3d(containerId, options) {
 
         renderer.render(scene, camera);
     }
-
-    function easeInOut(p) { return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; }
 
     function loop() {
         if (!document.body.contains(container)) { dispose(); return; }
@@ -335,10 +503,10 @@ export function initDog3d(containerId, options) {
         container.removeEventListener('pointerleave', onLeave);
         renderer.dispose();
         instances.delete(containerId);
+        if (!instances.size && globalThis.__dog3dDebug) delete globalThis.__dog3dDebug;
     }
 
     if (reducedMotion) {
-        if (card) cardGroup.rotation.y = -0.55 + Math.PI;
         frame();
     } else {
         rafId = requestAnimationFrame(loop);
@@ -346,17 +514,21 @@ export function initDog3d(containerId, options) {
 
     const api = {
         dispose,
-        // Exposed so Blazor can reshuffle without rebuilding the scene.
-        setBreeds(list) {
-            if (!Array.isArray(list) || !card) return;
-            breeds.length = 0;
-            Array.prototype.push.apply(breeds, list);
-            opts.thumbs = opts.thumbs || [];
-            cardIndex = 0;
-            paintCard(0);
-            updateCaption(0);
+        // acceptance probe (console / CDP): which breed is on screen right now?
+        debugSnapshot() {
+            return {
+                idx: cardIndex,
+                breed: PRESETS[cardIndex].name,
+                phase: flipPhase,
+                morphDist: +Math.abs(cur.leg - PRESETS[cardIndex].leg).toFixed(4),
+                leg: +cur.leg.toFixed(3),
+                len: +cur.len.toFixed(3),
+                floppy: +cur.floppy.toFixed(2),
+                tailUp: +cur.tailUp.toFixed(2),
+            };
         },
     };
     instances.set(containerId, api);
+    if (typeof globalThis !== 'undefined') globalThis.__dog3dDebug = () => api.debugSnapshot();
     return api;
 }

@@ -40,7 +40,10 @@
         </MudButton>
     </div>
     <div class="cdl-dog-stage-wrap">
-        <div class="cdl-dog-stage" id="cdl-dog-canvas"></div>
+        <div class="cdl-dog-stage" id="cdl-dog-canvas">
+            @* corner badge: dog scene version, bumped with the ?v= cache bust *@
+            <span class="cdl-dog-ver" title="dog3d.js?v=17">Chien v17</span>
+        </div>
         <div class="cdl-dog-caption">
             <img id="cdl-dog-thumb" class="cdl-dog-thumb" alt="" onerror="this.removeAttribute('src')" />
             <MudText Typo="Typo.body2" Color="Color.Inherit" Style="opacity:.85">
@@ -245,26 +248,13 @@
             _revealModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/reveal.js");
             await _revealModule.InvokeVoidAsync("initReveal");
 
-            // Feed the 3D showcase the SAME data the breed quiz plays with:
-            // a random handful of breeds from races_chien.json, shown on the
-            // card stand next to the dog. Failure here only drops the cards,
-            // never the dog itself.
-            string[] names = [], thumbs = [];
-            try
-            {
-                var breeds = (await Http.GetFromJsonAsync<List<DogBreedModel>>(
-                    $"{Urls.DataFilesRoot}/races_chien.json"))?
-                    .OrderBy(_ => Guid.NewGuid()).Take(8).ToList() ?? [];
-                names = breeds.Select(b => b.BreedName).ToArray();
-                thumbs = breeds.Select(b => b.ImageUrl).ToArray();
-            }
-            catch (HttpRequestException)
-            {
-                // No cards offline-first fetch failed; plain dog is fine.
-            }
-
-            var scene = new { breeds = names, thumbs };
-            _dogModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/dog3d.js");
+            // The morphing dog showcase is self-contained in dog3d.js: six
+            // sculpted breeds cycling on a loop, their names + real photos
+            // mirroring the very same races_chien.json the /guessbreed quiz
+            // plays with. The dog itself re-shapes (and the signboard flips)
+            // at every step, so model and printed breed always agree.
+            var scene = new { };
+            _dogModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/dog3d.js?v=17");
             await _dogModule.InvokeVoidAsync("initDog3d", "cdl-dog-canvas", scene);
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)

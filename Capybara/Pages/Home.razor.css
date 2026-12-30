@@ -118,8 +118,26 @@
 }
 
 .cdl-dog-stage {
+    position: relative;
     width: 100%;
     height: clamp(300px, 46vw, 460px);
+}
+
+/* dog scene version badge (mirrors .cdl-t-ver on the traffic pages) */
+.cdl-dog-ver {
+    position: absolute;
+    right: .8rem;
+    bottom: .8rem;
+    z-index: 5;
+    pointer-events: none;
+    font: 600 .7rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    letter-spacing: .05em;
+    color: rgba(238, 243, 250, .85);
+    background: rgba(10, 18, 32, .45);
+    border: 1px solid rgba(255, 255, 255, .18);
+    padding: .15rem .6rem;
+    border-radius: 999px;
+    backdrop-filter: blur(4px);
 }
 
 .cdl-dog-caption {
