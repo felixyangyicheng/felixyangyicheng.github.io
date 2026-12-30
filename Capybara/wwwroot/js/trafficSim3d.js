@@ -1059,6 +1059,11 @@ export function initTrafficSim(containerId, data) {
         const GATE = state.mode === 'rapide' ? 1e9 : MEDIAN_GAP + 6.3;
         for (const c of cars) {
             const wave = jam ? (0.55 + 0.45 * Math.sin((c.x - nowMs / 900) * 0.9)) : 1;
+            // a committed car NEVER crawls through the junction: it clears the
+            // box at normal speed. The jam-wave crawl inside the intersection
+            // is what left cars lingering into the cross/pedestrian phase
+            // (the 2 OVERLAP frames the live v18 CDP probe caught).
+            const wEff = state.mode === 'ville' && c.committed ? 1 : wave;
             const kind = c.mesh.userData;
             // Code de la route cap: every driver — motorcycles included (same
             // limits as cars) — stays at or under the limit in force on the
@@ -1066,7 +1071,7 @@ export function initTrafficSim(containerId, data) {
             // dual carriageway). The unclamped flow used to run 62-68 km/h in
             // a 50 zone; the pedagogy radar now almost always shows the green
             // smiley, which is the point of the whole exercise.
-            const kmh = Math.min(60 * cfg.speed * laneSpeedScale() * wave
+            const kmh = Math.min(60 * cfg.speed * laneSpeedScale() * wEff
                 * (kind.moto ? 1.25 : (0.85 + 0.3 * (kind.bus ? 0.8 : 1))) * 0.95 * (c.kf ?? 1),
                 effLimit());
             const v = kmh * BASE_SPEED / 60;
