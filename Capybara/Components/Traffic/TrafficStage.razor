@@ -6,7 +6,9 @@
 <div class="cdl-t-stage-wrap">
     <div class="cdl-t-stage" id="@StageId">
         @* corner badge: scene version, bumped with the ?v= cache bust *@
-        <span class="cdl-t-ver" title="trafficD3.js?v=16">Réseau v16</span>
+        <span class="cdl-t-ver" title="trafficD3.js?v=21">Réseau v21</span>
+        @* tile basemap credit: required by the OSM tile usage policy *@
+        <a class="cdl-t-attrib" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
     </div>
     <div class="cdl-t-tip" id="@TipId"></div>
     @if (ShowLegend)
@@ -39,7 +41,7 @@
         }
         try
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/trafficD3.js?v=16");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/trafficD3.js?v=21");
             await _module.InvokeVoidAsync("initTraffic3d", StageId, await BuildSceneDataAsync(), TipId);
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)

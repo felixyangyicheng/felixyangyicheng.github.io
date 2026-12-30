@@ -101,3 +101,24 @@
     border-radius: 999px;
     backdrop-filter: blur(4px);
 }
+
+/* OSM tile basemap credit (bottom-left, mirror of the version badge) */
+.cdl-t-attrib {
+    position: absolute;
+    left: .5rem;
+    bottom: .5rem;
+    z-index: 5;
+    font-size: .62rem;
+    line-height: 1.4;
+    color: rgba(238, 243, 250, .8);
+    background: rgba(10, 18, 32, .55);
+    padding: .1rem .5rem;
+    border-radius: 6px;
+    backdrop-filter: blur(4px);
+    text-decoration: none;
+}
+
+    .cdl-t-attrib:hover {
+        color: #fff;
+        text-decoration: underline;
+    }
