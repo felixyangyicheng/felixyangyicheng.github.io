@@ -1081,15 +1081,28 @@ export function initTrafficSim(containerId, data) {
             // from the first amber/red frame — the old one-shot clamp caught
             // only the crossing frame, so queues crept through the red.
             const haltSide = c.dir > 0 ? haltW : haltE;
-            if (!haltSide && state.mode === 'ville') {
+            // « ne pas s'immobiliser dans l'encadrement »: a car may cross the
+            // stop line only if, at its CURRENT speed, it can fully clear the
+            // junction (far zebra included) before the walk green opens at
+            // 11.5. The reported "cars stopped beyond the zebra at red" were
+            // jam-wave crawlers that committed at the line, then ran out of
+            // time and sat between the two zebras waiting for the walkers.
+            const WALK_AT = 11.5, ZEBRA_OUT = 11.3, CLEAR_MARGIN = 0.45;
+            const distOut = c.dir > 0 ? (ZEBRA_OUT - c.x) : (ZEBRA_OUT + c.x);
+            const canClear = distOut <= 0
+                || distOut <= Math.max(v, 0.05) * Math.max(0, WALK_AT - cyc - CLEAR_MARGIN);
+            // committed but already doomed AND the nose has not reached the
+            // near zebra yet: un-commit, sit back down behind the stripes
+            const noseIn = c.dir > 0 ? c.x > -(ZEBRA_OUT - 0.35) : c.x < ZEBRA_OUT - 0.35;
+            if (!haltSide && canClear && state.mode === 'ville') {
                 if (c.dir > 0 && prevX <= -GATE && c.x > -GATE) c.committed = true;
                 else if (c.dir < 0 && prevX >= GATE && c.x < GATE) c.committed = true;
             }
             if (Math.abs(c.x) <= MEDIAN_GAP) c.committed = true;
             if (c.dir > 0 ? c.x > GATE : c.x < -GATE) c.committed = false; // junction cleared
-            if (state.mode === 'ville' && haltSide && !c.committed) {
-                if (c.dir > 0 && c.x > -GATE && c.x < 0) { c.x = -GATE; }
-                else if (c.dir < 0 && c.x < GATE && c.x > 0) { c.x = GATE; }
+            if (state.mode === 'ville' && (haltSide || !canClear) && (!c.committed || !noseIn)) {
+                if (c.dir > 0 && c.x > -GATE && c.x < 0) { c.x = -GATE; c.committed = false; }
+                else if (c.dir < 0 && c.x < GATE && c.x > 0) { c.x = GATE; c.committed = false; }
             }
             // committed cars reaching the FAR zebra while pedestrians still
             // hold it stop nose-before-the-stripes instead of driving through

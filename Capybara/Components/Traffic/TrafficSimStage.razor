@@ -26,7 +26,7 @@
     <div class="cdl-s-stage" id="@StageId">
         @* corner badge: the scene version, bumped together with the ?v= cache
            bust so viewers can always tell which build they are watching *@
-        <span class="cdl-s-ver" title="trafficSim3d.js?v=15">Animation v15</span>
+        <span class="cdl-s-ver" title="trafficSim3d.js?v=18">Animation v18</span>
     </div>
     <div class="cdl-s-legend">
         <span><i style="background:@(_featured?.Color ?? "#5B6B85")"></i>@(_featured?.LevelLabel ?? "…")</span>
@@ -124,7 +124,7 @@
         {
             // ?v= busts the 10-min Pages cache so a deploy reaches viewers
             // immediately (bump on every trafficSim3d.js change)
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/trafficSim3d.js?v=15");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/trafficSim3d.js?v=18");
             await _module.InvokeVoidAsync("initTrafficSim", StageId, BuildData());
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)
