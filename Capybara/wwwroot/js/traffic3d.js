@@ -17,6 +17,12 @@ const LEVEL_NAMES = ['Inconnu', 'Fluide', 'Chargé', 'Congestionné', 'Circulati
 
 const instances = new Map();
 
+// vehicle dots: colour follows the congestion level (fast = pale headlight
+// white, heavy = amber, jammed = red) — the network view used to be bare
+// glowing tubes with not a single vehicle (the "pas une voiture" report)
+const DOT_COLORS = { 0: 0x9fb2cc, 1: 0xeaf4ff, 2: 0xffc94d, 3: 0xff5a4e, 4: 0xff2d20 };
+const TIME_WARP = 10;   // accelerate: one hour of traffic per 6 min of watch
+
 function project(roads) {
     // Centre the network on its own bounding box and normalise to ~±6 units.
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -82,6 +88,24 @@ export function initTraffic3d(containerId, data, tipId) {
     const network = new THREE.Group();
     scene.add(network);
 
+    // ---- flowing vehicles (glowing dots running along the tubes) ----
+    let flow = null;
+    let dotTex = null;
+    function getDotTex() {
+        if (dotTex) return dotTex;
+        const c = document.createElement('canvas');
+        c.width = c.height = 32;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(16, 16, 1, 16, 16, 15);
+        g.addColorStop(0, 'rgba(255,255,255,1)');
+        g.addColorStop(0.5, 'rgba(255,255,255,0.55)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 32, 32);
+        dotTex = new THREE.CanvasTexture(c);
+        return dotTex;
+    }
+
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2(-2, -2);
     let hoverables = [];
@@ -93,6 +117,7 @@ export function initTraffic3d(containerId, data, tipId) {
         }
         network.clear();
         hoverables = [];
+        flow = null;
     }
 
     function build(data) {
@@ -102,6 +127,7 @@ export function initTraffic3d(containerId, data, tipId) {
         const p = project(roads);
         if (!p) return;
 
+        const roadMeta = [];
         for (const r of roads) {
             const pts = r.line.map(([lon, lat]) => {
                 const [x, z] = p.toXY([lon, lat]);
@@ -111,6 +137,7 @@ export function initTraffic3d(containerId, data, tipId) {
             const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.3);
             const level = Math.min(4, Math.max(0, r.level | 0));
             const radius = 0.085 + level * 0.055;
+            roadMeta.push({ curve, level, radius, speed: r.speed, len: curve.getLength() });
             const geo = new THREE.TubeGeometry(curve, Math.min(64, Math.max(12, pts.length * 8)), radius, 10, false);
             const emissive = level >= 3 ? 1.1 : level === 2 ? 0.55 : 0.3;
             const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
@@ -123,6 +150,49 @@ export function initTraffic3d(containerId, data, tipId) {
             m.userData = r;
             network.add(m);
             hoverables.push(m);
+        }
+
+        // seed the traffic: jammed roads get more visible dots (queued cars),
+        // two directions per road, total capped so the page stays light
+        const seeds = [];
+        for (let i = 0; i < roadMeta.length && seeds.length < 1400; i++) {
+            const rd = roadMeta[i];
+            if (rd.len <= 0.001) continue;
+            const n = rd.level >= 3 ? 5 : rd.level === 2 ? 4 : 3;
+            for (let k = 0; k < n; k++) {
+                seeds.push({ ri: i, t: (k + Math.random()) / n, dir: k % 2 === 0 ? 1 : -1 });
+            }
+        }
+        const pos = new Float32Array(seeds.length * 3);
+        const col = new Float32Array(seeds.length * 3);
+        const parts = seeds.map((s, j) => {
+            const rd = roadMeta[s.ri];
+            const c3 = new THREE.Color(DOT_COLORS[rd.level] ?? 0xdfe6ee);
+            col[j * 3] = c3.r; col[j * 3 + 1] = c3.g; col[j * 3 + 2] = c3.b;
+            const kmh = Math.min(130, Math.max(3, rd.speed || 30));
+            // fraction of the road covered per second (len is in km units)
+            return { ri: s.ri, t: s.t, dir: s.dir, y: 0.06 + rd.radius + 0.05,
+                fps: (kmh / 3600) * TIME_WARP / rd.len };
+        });
+        function layout() {
+            for (let j = 0; j < parts.length; j++) {
+                const q = parts[j];
+                const pt = roadMeta[q.ri].curve.getPoint(q.t);
+                pos[j * 3] = pt.x; pos[j * 3 + 1] = q.y; pos[j * 3 + 2] = pt.z;
+            }
+        }
+        layout();
+        if (parts.length) {
+            const fgeo = new THREE.BufferGeometry();
+            fgeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            fgeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+            const dots = new THREE.Points(fgeo, new THREE.PointsMaterial({
+                size: 0.17, map: getDotTex(), vertexColors: true, transparent: true,
+                depthWrite: false, sizeAttenuation: true, blending: THREE.AdditiveBlending,
+            }));
+            dots.frustumCulled = false;
+            network.add(dots);
+            flow = { pts: dots, parts, roads: roadMeta, layout };
         }
     }
 
@@ -211,6 +281,14 @@ export function initTraffic3d(containerId, data, tipId) {
             if (spinIdleTimer <= 0) autoSpin = !reducedMotion;
         }
         if (autoSpin) azimuth += dt * 0.08;
+        if (flow && !reducedMotion) {
+            for (const q of flow.parts) {
+                q.t += q.fps * q.dir * dt;
+                q.t -= Math.floor(q.t);
+            }
+            flow.layout();
+            flow.pts.geometry.attributes.position.needsUpdate = true;
+        }
         applyCamera();
         updateHover();
         renderer.render(scene, camera);
@@ -230,6 +308,8 @@ export function initTraffic3d(containerId, data, tipId) {
         container.removeEventListener('pointermove', onPointerMove);
         container.removeEventListener('wheel', onWheel);
         clearNetwork();
+        dotTex?.dispose();
+        dotTex = null;
         ground.geometry.dispose(); ground.material.dispose();
         grid.geometry.dispose();
         grid.material.dispose?.();
@@ -248,9 +328,16 @@ export function initTraffic3d(containerId, data, tipId) {
 
     const api = {
         refresh(newData) { build(newData); },
+        // tiny acceptance probe (console / CDP): is the traffic flowing?
+        debugSnapshot() {
+            if (!flow) return { dots: 0 };
+            const a = flow.pts.geometry.attributes.position.array;
+            return { dots: flow.parts.length, p0: [a[0], a[1], a[2]], t0: +flow.parts[0].t.toFixed(4) };
+        },
         dispose,
     };
     instances.set(containerId, api);
+    if (typeof globalThis !== 'undefined') globalThis.__trafficNetDebug = () => api.debugSnapshot();
     return api;
 }
 
