@@ -3,10 +3,11 @@
 // signboard's breed name all crossfade to the next breed — the 3D model
 // itself becomes the breed printed on the card.
 //
-// v20: organic ellipsoid/cone build instead of plain boxes — rounded torso,
+// v22: organic ellipsoid/cone build instead of plain boxes — rounded torso,
 // two-part legs with paws, sloped backs (shepherd), tucked loins (dobermann),
 // cone erect ears vs flat droppers, muzzle masks, screw/curl tails, jowl
-// wrinkles (bulldog), poodle pom-poms. Breed table gained 7 morph parameters.
+// wrinkles (bulldog), poodle pom-poms. v22 adds breed-specific facial
+// markings, a mouth and inner ears.
 //
 // The six breeds, their names and their real photos mirror races_chien.json,
 // the exact dataset the /guessbreed quiz plays with.
@@ -28,6 +29,8 @@ const CARD_W = 256, CARD_H = 340;
 // back: + sloping croup (shepherd) / - high rump; tuck: greyhound-style loin;
 // muzzleDark: dark mask over the snout; tailTip: white flag-tail tip;
 // saddle: dark blanket patch on the back; tuft: poodle pom-poms; jowl: wrinkle brows.
+// blaze: white facial stripe; points: tan cheeks/muzzle; earInner: pink inner ear;
+// chest: pale chest patch; brow: expressive brow ridge.
 const PRESETS = [
     {
         name: 'Beagle',
@@ -38,6 +41,7 @@ const PRESETS = [
         floppy: 1, earLen: 0.46, earPoint: 0.15,
         tailLen: 0.42, tailThk: 0.10, tailUp: 1.0, tailCurl: 0.1, tailTip: 1,
         saddle: 0.45, tuft: 0, back: 0, tuck: 0, muzzleDark: 0.3, jowl: 0,
+        blaze: 1, points: 0, earInner: 0.35, chest: 0.8, brow: 0.25,
     },
     {
         name: 'Teckel à poil long',
@@ -48,6 +52,7 @@ const PRESETS = [
         floppy: 1, earLen: 0.52, earPoint: 0.2,
         tailLen: 0.60, tailThk: 0.10, tailUp: 0.1, tailCurl: 0, tailTip: 0,
         saddle: 0, tuft: 0, back: 0.1, tuck: 0, muzzleDark: 0.15, jowl: 0,
+        blaze: 0.35, points: 0.2, earInner: 0.45, chest: 0.25, brow: 0.2,
     },
     {
         name: 'Berger allemand',
@@ -58,6 +63,7 @@ const PRESETS = [
         floppy: 0, earLen: 0.36, earPoint: 0.95,
         tailLen: 0.58, tailThk: 0.12, tailUp: -0.5, tailCurl: 0.35, tailTip: 0,
         saddle: 1, tuft: 0, back: 1, tuck: 0.2, muzzleDark: 1, jowl: 0,
+        blaze: 0, points: 0.85, earInner: 0.15, chest: 0.15, brow: 0.65,
     },
     {
         name: 'Bouledogue français',
@@ -68,6 +74,7 @@ const PRESETS = [
         floppy: 0, earLen: 0.36, earPoint: 0.6,
         tailLen: 0.08, tailThk: 0.10, tailUp: 0.6, tailCurl: 0.9, tailTip: 0,
         saddle: 0.3, tuft: 0, back: -0.2, tuck: 0, muzzleDark: 1, jowl: 1,
+        blaze: 0, points: 0, earInner: 0.55, chest: 0.35, brow: 0.8,
     },
     {
         name: 'Caniche Standard',
@@ -78,6 +85,7 @@ const PRESETS = [
         floppy: 1, earLen: 0.52, earPoint: 0.15,
         tailLen: 0.26, tailThk: 0.08, tailUp: 1.15, tailCurl: 1, tailTip: 0,
         saddle: 0, tuft: 1, back: 0, tuck: 0.3, muzzleDark: 0.2, jowl: 0,
+        blaze: 0, points: 0, earInner: 0.7, chest: 0.15, brow: 0.15,
     },
     {
         name: 'Dobermann',
@@ -88,12 +96,14 @@ const PRESETS = [
         floppy: 0.15, earLen: 0.32, earPoint: 1,
         tailLen: 0.12, tailThk: 0.08, tailUp: 1.05, tailCurl: 0.2, tailTip: 0,
         saddle: 1, tuft: 0, back: 0, tuck: 1, muzzleDark: 0.15, jowl: 0,
+        blaze: 0, points: 1, earInner: 0.1, chest: 0.45, brow: 0.55,
     },
 ];
 
 const SPEC_KEYS = ['len', 'hi', 'wid', 'leg', 'legThk', 'head', 'snout', 'snoutH',
     'neck', 'floppy', 'earLen', 'earPoint', 'tailLen', 'tailThk', 'tailUp', 'tailCurl',
-    'tailTip', 'saddle', 'tuft', 'back', 'tuck', 'muzzleDark', 'jowl'];
+    'tailTip', 'saddle', 'tuft', 'back', 'tuck', 'muzzleDark', 'jowl',
+    'blaze', 'points', 'earInner', 'chest', 'brow'];
 
 function specOf(p) {
     const s = {};
@@ -212,6 +222,9 @@ export function initDog3d(containerId, options) {
     const darkMat = std(PRESETS[0].dark);
     const muzzleMat = std(PRESETS[0].fur);
     const tipMat = std(PRESETS[0].fur);
+    const markingMat = std(0xf4f2ee);
+    const pointMat = std(0x8a5a2b);
+    const innerEarMat = std(0xc98282, 0.82);
     const collarMat = std(PRESETS[0].collar);
     const noseMat = std(0x1a1a1a, 0.4);
     const eyeMat = std(0x14100e, 0.35);
@@ -244,9 +257,13 @@ export function initDog3d(containerId, options) {
     const jaw = new THREE.Mesh(ball, muzzleMat);
     const nose = new THREE.Mesh(ball, noseMat);
     const skullTuft = new THREE.Mesh(ball, furMat);   // poodle top-knot
-    headG.add(skull, brow, stopNub, snoutM, jaw, nose, skullTuft);
+    const blaze = new THREE.Mesh(ball, markingMat);   // beagle/white facial stripe
+    const chestPatch = new THREE.Mesh(ball, markingMat);
+    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.055, 6, 20, Math.PI), noseMat);
+    headG.add(skull, brow, stopNub, snoutM, jaw, nose, skullTuft, blaze, mouth);
+    dog.add(chestPatch);
 
-    const eyes = [], glints = [], ears = [];
+    const eyes = [], glints = [], ears = [], pointMeshes = [], browRidges = [];
     [-1, 1].forEach((side) => {
         const eye = new THREE.Mesh(ball, eyeMat);
         eye.userData.side = side;
@@ -256,10 +273,23 @@ export function initDog3d(containerId, options) {
         gl.userData.side = side;
         glints.push(gl);
         headG.add(gl);
+        const point = new THREE.Mesh(ball, pointMat);
+        point.userData.side = side;
+        pointMeshes.push(point);
+        headG.add(point);
+        const browRidge = new THREE.Mesh(ball, darkMat);
+        browRidge.userData.side = side;
+        browRidges.push(browRidge);
+        headG.add(browRidge);
         const ear = new THREE.Mesh(cone, darkMat);
         ear.userData.side = side;
         ears.push(ear);
         headG.add(ear);
+        const innerEar = new THREE.Mesh(ball, innerEarMat);
+        innerEar.userData.side = side;
+        innerEar.scale.setScalar(0.001);
+        headG.add(innerEar);
+        ear.userData.inner = innerEar;
     });
     const collar = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.045, 10, 24), collarMat);
     collar.rotation.y = Math.PI / 2;
@@ -312,6 +342,8 @@ export function initDog3d(containerId, options) {
     const _fur = PRESETS.map(p => new THREE.Color(p.fur));
     const _drk = PRESETS.map(p => new THREE.Color(p.dark));
     const _cll = PRESETS.map(p => new THREE.Color(p.collar));
+    const POINTS = PRESETS.map(p => new THREE.Color(p.points > 0.5 ? 0xb87835 : p.fur));
+    let curPoints = new THREE.Color(POINTS[0]);
 
     function applySpec(s) {
         // topline heights: `back` slopes the spine (shepherd croup down)
@@ -358,12 +390,32 @@ export function initDog3d(containerId, options) {
         stopNub.scale.set(s.jowl * s.head * 0.4 + 0.001, s.jowl * s.head * 0.28 + 0.001, s.head * 0.6);
         stopNub.position.set(s.head * 0.42, s.head * 0.18, 0);
 
+        // facial markings are separate shallow ellipsoids, not a texture:
+        // they morph with the breed and stay visible from the camera side.
+        blaze.scale.set(s.head * 0.16 * Math.max(s.blaze, 0.001), s.head * 0.62 * Math.max(s.blaze, 0.001), s.head * 0.10);
+        blaze.position.set(s.head * 0.43, s.head * 0.18, 0);
+        const mouthScale = Math.max(0.001, s.snout * 0.52);
+        mouth.scale.set(mouthScale, mouthScale * 0.52, mouthScale);
+        mouth.position.set(s.head * 0.44 + s.snout * 0.72, -s.head * 0.10 - s.snoutH * 0.42, 0);
+        mouth.rotation.set(0, Math.PI / 2, Math.PI);
+        chestPatch.scale.set(s.hi * 0.22 * Math.max(s.chest, 0.001), s.hi * 0.42 * Math.max(s.chest, 0.001), s.wid * 0.30);
+        chestPatch.position.set(s.len * 0.50, chestY - s.hi * 0.16, 0);
+
         for (let i = 0; i < 2; i++) {
             const side = eyes[i].userData.side;
             eyes[i].scale.setScalar(s.head * 0.16);
             eyes[i].position.set(s.head * 0.34, s.head * 0.16, s.head * 0.30 * side);
             glints[i].scale.setScalar(s.head * 0.05);
             glints[i].position.set(s.head * 0.40, s.head * 0.21, s.head * 0.33 * side);
+
+            // cheek/tan points on the muzzle and above the eyes
+            // (small ellipsoids keep the morph inexpensive and smooth).
+            const point = pointMeshes[i];
+            point.scale.set(s.head * 0.20 * Math.max(s.points, 0.001), s.head * 0.17 * Math.max(s.points, 0.001), s.head * 0.12);
+            point.position.set(s.head * 0.40, -s.head * 0.02, s.head * 0.23 * side);
+            const browRidge = browRidges[i];
+            browRidge.scale.set(s.head * 0.22, s.head * 0.07 * Math.max(s.brow, 0.001), s.head * 0.12);
+            browRidge.position.set(s.head * 0.30, s.head * 0.31, s.head * 0.22 * side);
 
             // cone ear: erect sharp (earPoint) vs flat pendulous (floppy)
             const ear = ears[i];
@@ -375,6 +427,12 @@ export function initDog3d(containerId, options) {
             // nearly straight down along the cheeks (hound/poodle look)
             ear.rotation.x = side * (0.18 + s.floppy * s.floppy * 3.0);
             ear.rotation.z = -side * (0.12 + (1 - s.floppy) * (0.15 + 0.25 * s.earPoint));
+            const innerEar = ear.userData.inner;
+            innerEar.scale.set(s.head * 0.10 * Math.max(s.earInner, 0.001), s.earLen * 0.48, s.head * 0.035);
+            innerEar.position.copy(ear.position);
+            innerEar.position.y -= s.earLen * 0.12;
+            innerEar.position.z += side * s.head * 0.045;
+            innerEar.rotation.copy(ear.rotation);
         }
         const cr = (s.head * 0.42 + s.neck * 0.15) / 0.27;
         collar.scale.setScalar(Math.max(0.05, cr));
@@ -432,6 +490,8 @@ export function initDog3d(containerId, options) {
         collarMat.color.copy(curCollar);
         muzzleMat.color.copy(curFur).lerp(curDark, s.muzzleDark);
         tipMat.color.copy(curFur).lerp(WHITE, s.tailTip);
+        markingMat.color.copy(curFur).lerp(WHITE, 0.82);
+        pointMat.color.copy(curPoints);
     }
 
     function chaseTarget(dt) {
@@ -441,6 +501,7 @@ export function initDog3d(containerId, options) {
         curFur.lerp(_fur[cardIndex], a);
         curDark.lerp(_drk[cardIndex], a);
         curCollar.lerp(_cll[cardIndex], a);
+        curPoints.lerp(POINTS[cardIndex], a);
     }
 
     // ---- breed card on a stand, next to the dog ----------------------------

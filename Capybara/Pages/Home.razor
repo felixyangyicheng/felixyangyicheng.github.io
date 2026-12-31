@@ -42,7 +42,7 @@
     <div class="cdl-dog-stage-wrap">
         <div class="cdl-dog-stage" id="cdl-dog-canvas">
             @* corner badge: dog scene version, bumped with the ?v= cache bust *@
-            <span class="cdl-dog-ver" title="dog3d.js?v=20">Chien v20</span>
+            <span class="cdl-dog-ver" title="dog3d.js?v=22">Chien v22</span>
         </div>
         <div class="cdl-dog-caption">
             <img id="cdl-dog-thumb" class="cdl-dog-thumb" alt="" onerror="this.removeAttribute('src')" />
@@ -254,7 +254,7 @@
             // plays with. The dog itself re-shapes (and the signboard flips)
             // at every step, so model and printed breed always agree.
             var scene = new { };
-            _dogModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/dog3d.js?v=20");
+            _dogModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/dog3d.js?v=22");
             await _dogModule.InvokeVoidAsync("initDog3d", "cdl-dog-canvas", scene);
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)
