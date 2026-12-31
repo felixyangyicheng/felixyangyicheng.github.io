@@ -1,14 +1,15 @@
 // Rennes Métropole live traffic network — d3.js 2D map over REAL OpenStreetMap
 // raster tiles (self-hosted vendor d3 UMD injected once, then globalThis.d3).
 //
-// v21: the floating polyline look is gone. A Web Mercator tile layer
+// v23: the floating polyline look is gone. A Web Mercator tile layer
 // (tile.openstreetmap.org, same grid as d3.geoMercator) renders the actual
 // street map of Rennes; one coloured SVG path per ODS road plus glowing
 // vehicle dots are overlaid on the exact same projection, so the traffic
 // data sits on real streets. The projection is FIXED to the tile-zoom-13
 // world-pixel grid (≈ 1 px = 13 m at Rennes), which also means refreshing
-// live data no longer rescales/jitters the whole map (the old fitExtent
-// rebuilt it from the data bounds every time).
+// live data no longer rescales/jitters the whole map. The initial view is
+// fitted to the road network so the whole Métropole is visible; subsequent
+// refreshes preserve the user's pan and zoom.
 //
 // d3.zoom drives pan + wheel zoom: during the gesture the tile group is only
 // transformed (slightly soft), on zoomend the tiles are rebuilt at the
@@ -45,8 +46,9 @@ const TILE_URL = (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png
 const Z0 = 13;                                  // base world-pixel zoom of the projection
 const WORLD0 = 256 * Math.pow(2, Z0);           // world size in projection px at Z0
 const CENTER = [-1.6733, 48.1094];              // Rennes centre (place des Lices / Champs Libres)
-const Z_MIN = 11, Z_MAX = 18;                   // clamped tile zoom range
+const Z_MIN = 9, Z_MAX = 18;                    // clamped tile zoom range
 const TILE_CAP = 200;                           // hard cap on <image> elements per rebuild
+const FIT_PADDING = 28;                         // px around the fitted network
 
 const instances = new Map();
 
@@ -250,10 +252,35 @@ export function initTraffic3d(containerId, data, tipId) {
     }
 
     // ---- layout / geometry --------------------------------------------------
+    function fittedTransform() {
+        const [w, h] = size;
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const r of roads) {
+            for (const [x, y] of r.pts) {
+                if (!isFinite(x) || !isFinite(y)) continue;
+                x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+                y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+            }
+        }
+        if (!isFinite(x0) || !(x1 > x0) || !(y1 > y0)) {
+            return d3.zoomIdentity.translate(w / 2 - cx0, h / 2 - cy0);
+        }
+        const k = Math.max(0.08, Math.min(1.5,
+            (w - FIT_PADDING * 2) / (x1 - x0),
+            (h - FIT_PADDING * 2) / (y1 - y0)));
+        return d3.zoomIdentity
+            .translate(w / 2 - k * (x0 + x1) / 2, h / 2 - k * (y0 + y1) / 2)
+            .scale(k);
+    }
+
     function layout() {
         const w = container.clientWidth, h = container.clientHeight;
         if (!w || !h) return;
         size = [w, h];
+        // An SVG without width/height attributes keeps its intrinsic 300x150
+        // viewport even when CSS says 100%. Set the drawing buffer explicitly;
+        // otherwise the map is cropped to that small default rectangle.
+        svg.attr('width', w).attr('height', h);
 
         // pixel polylines + arc-length tables (projection is fixed, so live
         // data refreshes never move the basemap or rescale the scene)
@@ -280,8 +307,9 @@ export function initTraffic3d(containerId, data, tipId) {
         gHit.selectAll('path').attr('d', d => d.dStr);
 
         if (first) {
-            // centre the world-grid on Rennes at k = 1, before the tiles exist
-            svg.call(zoom.transform, d3.zoomIdentity.translate(w / 2 - cx0, h / 2 - cy0));
+            // Fit all road geometry once. A fixed z13 view only shows the
+            // centre of the Métropole on a normal laptop-sized stage.
+            svg.call(zoom.transform, fittedTransform());
         }
         buildTiles(d3.zoomTransform(svg.node()));
 
@@ -341,7 +369,7 @@ export function initTraffic3d(containerId, data, tipId) {
     }
 
     // ---- interaction: d3.zoom ----------------------------------------------
-    const zoom = d3.zoom().scaleExtent([0.25, 32])
+    const zoom = d3.zoom().scaleExtent([0.05, 32])
         .on('zoom', (event) => {
             curK = event.transform.k;
             zoomLayer.attr('transform', event.transform);
@@ -353,9 +381,8 @@ export function initTraffic3d(containerId, data, tipId) {
         });
     svg.call(zoom);
     svg.on('dblclick.zoom', () => {
-        // reset = back over Rennes at k = 1 (NOT d3.zoomIdentity: the world
-        // grid origin is the atlas corner, not this stage)
-        const t0 = d3.zoomIdentity.translate(size[0] / 2 - cx0, size[1] / 2 - cy0);
+        // Double-click resets to the complete network, not a cropped z13 view.
+        const t0 = fittedTransform();
         svg.transition().duration(650).ease(d3.easeCubicOut).call(zoom.transform, t0);
     });
 
